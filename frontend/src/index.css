@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta principal Hotel Mortadela */
+  --color-brand-cream: #FDFBF7;
+  --color-brand-warmgray: #F4EFEB;
+  --color-brand-sand: #E6DCCE;
+  --color-brand-gold: #C5A880;
+  --color-brand-goldhover: #B5966B;
+  --color-brand-bronze: #8C6D4F;
+  --color-brand-charcoal: #1A1817;
+  --color-brand-dark: #121110;
+  --color-brand-muted: #706B65;
+
+  /* Tokens semánticos unificados (DESIGN.md / Haute Hospitality) */
+  --color-surface: #FBF9F6;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F5F3F0;
+  --color-surface-container: #EFEEEB;
+  --color-surface-container-high: #EAE8E5;
+  --color-on-surface: #1B1C1A;
+  --color-on-surface-variant: #444748;
+  --color-outline: #747878;
+  --color-primary: #1A1817;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #725B38;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #FEDEB2;
+  --color-secondary-fixed: #FEDEB2;
+  --color-on-secondary-fixed: #281800;
+
+  /* Tipografías unificadas */
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+  }
+}
+
+/* Transiciones suaves para las diapositivas del carrusel */
+.carousel-slide {
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1), transform 1.2s ease-out;
+}
+
+.carousel-slide.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 10;
+}
+
+.carousel-slide.inactive {
+  opacity: 0;
+  transform: scale(1.05);
+  pointer-events: none;
+  z-index: 1;
+}
