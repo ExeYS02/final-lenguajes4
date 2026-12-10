@@ -1,0 +1,63 @@
+# Walkthrough — Avance del Proyecto (Hotel Mortadela)
+
+Registro compartido de la evolución arquitectónica, pantallas asentadas y verificaciones del proyecto **Hotel Mortadela** (Lenguajes IV).
+
+---
+
+## 1. Inicialización del Frontend, Tailwind CSS y Primeras Páginas Públicas
+
+### Stack y Configuración Base
+- **Repositorio raíz**: [`.gitignore`](../.gitignore) cubriendo `node_modules/`, `dist/` y archivos `.env`.
+- **Frontend (`frontend/`)**: React 19 + Vite 8 + JavaScript (`.jsx`) + `react-router-dom` 7.
+- **Framework CSS e íconos**: Tailwind CSS v4 (`tailwindcss` + `@tailwindcss/vite`) y `lucide-react` (reemplazando los CDNs de Font Awesome y Material Symbols de Stitch).
+- **Tipografías**: Google Fonts **Cormorant Garamond** (serif editorial) + **Plus Jakarta Sans** (UI funcional) cargadas en [`frontend/index.html`](../frontend/index.html).
+- **Tema unificado**: [`frontend/src/index.css`](../frontend/src/index.css) define en `@theme` tanto la paleta `brand-*` del Home como los tokens semánticos de `DESIGN.md` (*Haute Hospitality*), corrigiendo el contraste del Login original de Stitch.
+
+### Layout Público, Imágenes y Páginas (Solo Diseño)
+- [`frontend/src/main.jsx`](../frontend/src/main.jsx) y [`frontend/src/App.jsx`](../frontend/src/App.jsx): enrutado con `BrowserRouter`.
+- [`frontend/src/layouts/MainLayout.jsx`](../frontend/src/layouts/MainLayout.jsx): envuelve `Header` + `<Outlet />` + `Footer`, y gestiona el scroll suave hacia las secciones `#inicio`, `#habitaciones`, `#servicios`, `#ubicacion` y `#consultas` incluso navegando desde `/login`.
+- [`frontend/src/components/Header.jsx`](../frontend/src/components/Header.jsx): cabecera dual (navbar desktop/mobile + barra de utilidades con clima, hora local en vivo y cambio de moneda) y botón **INGRESAR** conectado a `/login`.
+- [`frontend/src/components/Footer.jsx`](../frontend/src/components/Footer.jsx): pie de página compartido con enlaces a las secciones de Home.
+- [`frontend/src/components/SafeImage.jsx`](../frontend/src/components/SafeImage.jsx): renderizado seguro con fallback editorial degradado si falta una imagen local.
+- [`frontend/src/pages/Home.jsx`](../frontend/src/pages/Home.jsx): carrusel con controles y autoplay, barra de consulta de fechas, catálogo de habitaciones, servicios, ubicación y formulario de consultas.
+- [`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx): diseño split editorial con selector visual de pestañas, toggle de visibilidad de contraseña y enlace *Atención Concierge* hacia `/#consultas`.
+- **Imágenes del Home** en [`frontend/public/images/`](../frontend/public/images/README.md): copiadas `hero-1.jpg`, `hero-2.jpg`, `hero-3.jpg`, `room-deluxe.jpg`, `room-suite.jpg` y `room-penthouse.jpg` (pendientes: `location-map.jpg` y `login-suite.jpg`).
+
+---
+
+## 2. Adopción de Supabase BaaS (Sin Cookies) y Limpieza de Repositorio
+
+Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gestionar-operadores/index.ts`](../supabase/functions/gestionar-operadores/index.ts):
+- **Dependencia en su lugar correcto**: instalado `@supabase/supabase-js` dentro de [`frontend/package.json`](../frontend/package.json) (y eliminados `package.json` / `package-lock.json` accidentales de la raíz).
+- **Limpieza de arquitectura anterior**: eliminados `backend/README.md` y `frontend/src/services/api.js`.
+- **Cliente Supabase centralizado**: creado [`frontend/src/services/supabaseClient.js`](../frontend/src/services/supabaseClient.js) leyendo `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+- **Variables de entorno**: restaurada la plantilla [`frontend/.env.example`](../frontend/.env.example); cada integrante mantiene su `frontend/.env` local ignorado por [`frontend/.gitignore`](../frontend/.gitignore).
+
+---
+
+## 3. Portal de Operadores (Diseño y Navegación Provisional)
+
+### Estructura Asentada
+- [`frontend/src/index.css`](../frontend/src/index.css): completados los tokens semánticos restantes de `DESIGN.md` (`error`, `error-container`, `tertiary-fixed`, `outline-variant`, `on-secondary-container`) y `.ambient-shadow`.
+- [`frontend/src/layouts/OperatorLayout.jsx`](../frontend/src/layouts/OperatorLayout.jsx): barra superior unificada (`Hotel Mortadela · Portal de Operadores`, perfil y `Cerrar Sesión` → `/login`) + barra lateral colapsable en desktop y drawer móvil.
+- [`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx): agregado el botón provisional **"Entrar como operador"** (marcado como *Temporal* para eliminarlo al conectar Auth) apuntando a `/operador/habitaciones`.
+- **Pantallas del Portal Operador** (`frontend/src/pages/operador/`):
+  - [`MapaHabitaciones.jsx`](../frontend/src/pages/operador/MapaHabitaciones.jsx) (`/operador/habitaciones`): filtros de piso, estado y tipo + mapa por plantas y panel de selección rápida.
+  - [`GestionReservas.jsx`](../frontend/src/pages/operador/GestionReservas.jsx) (`/operador/reservas`): métricas, buscador/filtros, tabla de reservas, modal de **Detalle y Procesar Pago** con selector real de método de pago y modal separado de **Liberar reserva**.
+  - [`ControlHabitaciones.jsx`](../frontend/src/pages/operador/ControlHabitaciones.jsx) (`/operador/control-habitaciones`): contadores dinámicos, filtros, tarjetas de apertura/cierre y tabla de registro reciente de movimientos.
+  - [`ResponderMail.jsx`](../frontend/src/pages/operador/ResponderMail.jsx) (`/operador/consultas`): buscador, chips de estado, bandeja de entrada, vista de detalle, plantillas rápidas y compositor de respuesta.
+
+### Correcciones Visuales Aplicadas sobre los HTML de Stitch
+- Unificación de cabecera, sidebar y botón *Cerrar Sesión* en un solo layout compartido.
+- Separación del modal de *Liberar reserva* respecto al modal de *Detalle / Procesar Pago* (en Stitch salían mezclados y con montos fijos).
+- Corrección de desbordes de texto (`101`/`103`/`105`/`301` en el Mapa, KPI `28` en Reservas, badge *Mantenimiento* y `<select>` de plantillas en Responder mail).
+
+---
+
+## Verificaciones Ejecutadas
+
+| Etapa | Comando | Resultado |
+| --- | --- | --- |
+| Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.44s` (`dist/assets/*.css` `62.17 kB`, `*.js` `381.22 kB`) |
+| Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
