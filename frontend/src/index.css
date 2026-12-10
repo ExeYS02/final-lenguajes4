@@ -13,21 +13,33 @@
   --color-brand-muted: #706B65;
 
   /* Tokens semánticos unificados (DESIGN.md / Haute Hospitality) */
+  --color-background: #FBF9F6;
+  --color-on-background: #1B1C1A;
   --color-surface: #FBF9F6;
+  --color-surface-dim: #DBDAD7;
   --color-surface-container-lowest: #FFFFFF;
   --color-surface-container-low: #F5F3F0;
   --color-surface-container: #EFEEEB;
   --color-surface-container-high: #EAE8E5;
+  --color-surface-container-highest: #E4E2DF;
   --color-on-surface: #1B1C1A;
   --color-on-surface-variant: #444748;
   --color-outline: #747878;
+  --color-outline-variant: #C4C7C7;
   --color-primary: #1A1817;
   --color-on-primary: #FFFFFF;
   --color-secondary: #725B38;
   --color-on-secondary: #FFFFFF;
   --color-secondary-container: #FEDEB2;
+  --color-on-secondary-container: #78603E;
   --color-secondary-fixed: #FEDEB2;
   --color-on-secondary-fixed: #281800;
+  --color-tertiary-fixed: #FBDEBB;
+  --color-on-tertiary-fixed-variant: #57432A;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #93000A;
 
   /* Tipografías unificadas */
   --font-serif: "Cormorant Garamond", Georgia, serif;
@@ -42,6 +54,10 @@
   body {
     margin: 0;
   }
+}
+
+.ambient-shadow {
+  box-shadow: 0 16px 40px -8px rgba(17, 17, 17, 0.06), 0 2px 6px 0 rgba(197, 168, 128, 0.08);
 }
 
 /* Transiciones suaves para las diapositivas del carrusel */

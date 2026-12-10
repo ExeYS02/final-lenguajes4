@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Ticket,
   UserCheck,
+  UserCog,
 } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
 
@@ -321,6 +322,26 @@ function Login() {
                 </div>
               </form>
             )}
+
+            {/* Acceso provisional al Portal Operador (eliminar al configurar Auth) */}
+            <div className="mt-6 pt-5 border-t border-dashed border-brand-gold/60">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] uppercase tracking-[0.16em] font-semibold text-brand-bronze">
+                  Acceso provisional de desarrollo
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary-fixed/70 text-on-secondary-fixed font-semibold">
+                  Temporal
+                </span>
+              </div>
+              <Link
+                to="/operador/habitaciones"
+                className="w-full py-3 px-6 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-xs uppercase tracking-[0.16em] font-semibold transition-all duration-300 flex items-center justify-center gap-2"
+              >
+                <UserCog className="w-4 h-4 text-secondary" aria-hidden="true" />
+                <span>Entrar como operador</span>
+                <ArrowRight className="w-4 h-4 text-secondary" aria-hidden="true" />
+              </Link>
+            </div>
 
             {/* Banda Membresía */}
             <div className="mt-10 pt-6 pb-6 px-5 rounded-xl bg-surface-container-low/70 border border-brand-sand/40 flex flex-col sm:flex-row items-center justify-between gap-4">
