@@ -33,7 +33,9 @@
   --color-secondary-container: #FEDEB2;
   --color-on-secondary-container: #78603E;
   --color-secondary-fixed: #FEDEB2;
+  --color-secondary-fixed-dim: #E0C298;
   --color-on-secondary-fixed: #281800;
+  --color-on-secondary-fixed-variant: #584323;
   --color-tertiary-fixed: #FBDEBB;
   --color-on-tertiary-fixed-variant: #57432A;
   --color-error: #BA1A1A;

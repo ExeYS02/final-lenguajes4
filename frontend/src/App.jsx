@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
 import OperatorLayout from './layouts/OperatorLayout';
 import UserLayout from './layouts/UserLayout';
+import AdminLayout from './layouts/AdminLayout';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import MapaHabitaciones from './pages/operador/MapaHabitaciones';
@@ -12,6 +13,9 @@ import InformacionUsuario from './pages/usuario/InformacionUsuario';
 import TiposHabitacionesServicios from './pages/usuario/TiposHabitacionesServicios';
 import ReservaHabitacion from './pages/usuario/ReservaHabitacion';
 import ConsultaEmail from './pages/usuario/ConsultaEmail';
+import DashboardAdmin from './pages/admin/DashboardAdmin';
+import GestionHabitacionesAdmin from './pages/admin/GestionHabitacionesAdmin';
+import GestionOperadoresAdmin from './pages/admin/GestionOperadoresAdmin';
 
 function App() {
   return (
@@ -38,6 +42,14 @@ function App() {
         <Route path="reservas" element={<GestionReservas />} />
         <Route path="control-habitaciones" element={<ControlHabitaciones />} />
         <Route path="consultas" element={<ResponderMail />} />
+      </Route>
+
+      {/* Rutas del Portal de Administrador */}
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardAdmin />} />
+        <Route path="habitaciones" element={<GestionHabitacionesAdmin />} />
+        <Route path="operadores" element={<GestionOperadoresAdmin />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

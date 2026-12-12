@@ -89,3 +89,15 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
   2. `/usuario/habitaciones` → [`TiposHabitacionesServicios.jsx`](../frontend/src/pages/usuario/TiposHabitacionesServicios.jsx)
   3. `/usuario/reservar` → [`ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)
   4. `/usuario/consulta` → [`ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)
+
+---
+
+## 6. Portal de Administrador (Diseño y Navegación Provisional)
+
+- **Tokens visuales**: agregados `--color-secondary-fixed-dim` y `--color-on-secondary-fixed-variant` en [`frontend/src/index.css`](../frontend/src/index.css) para los gráficos y badges del Dashboard.
+- **Layout compartido [`frontend/src/layouts/AdminLayout.jsx`](../frontend/src/layouts/AdminLayout.jsx)**: topbar + menú lateral colapsable con los **3 ítems completos** (*Dashboard*, *Gestión de Habitaciones* y *Gestión de Operadores*).
+- **Acceso temporal en [`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx)**: bloque provisional actualizado con botones de acceso rápido para los 3 roles (**Usuario**, **Operador**, **Admin**).
+- **Pantallas del Portal Administrador** (`frontend/src/pages/admin/`):
+  1. `/admin/dashboard` → [`DashboardAdmin.jsx`](../frontend/src/pages/admin/DashboardAdmin.jsx): selector de período (*Últimos 30 días*, *Este Trimestre*, *Año Actual*), 4 KPIs, gráfico SVG de evolución mensual (barras + tendencia), 2 donuts (*Estado de reservas* y *Rendimiento por Operador: Mails*), barras de ingresos por unidad de negocio y tabla de rendimiento por tipo de habitación.
+  2. `/admin/habitaciones` → [`GestionHabitacionesAdmin.jsx`](../frontend/src/pages/admin/GestionHabitacionesAdmin.jsx): contadores en vivo, búsqueda/filtros por categoría y estado, tabla CRUD y modal crear/editar habitación.
+  3. `/admin/operadores` → [`GestionOperadoresAdmin.jsx`](../frontend/src/pages/admin/GestionOperadoresAdmin.jsx): contadores en vivo, búsqueda/filtros por turno y estado, tabla CRUD y modal crear/editar operador.

@@ -484,20 +484,27 @@ function Login() {
                   Temporal
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Link
                   to="/usuario/informacion"
-                  className="py-2.5 px-4 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.12em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.1em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
                 >
                   <User className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
-                  <span>Entrar como usuario</span>
+                  <span>Usuario</span>
                 </Link>
                 <Link
                   to="/operador/habitaciones"
-                  className="py-2.5 px-4 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.12em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-3 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.1em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
                 >
                   <UserCog className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
-                  <span>Entrar como operador</span>
+                  <span>Operador</span>
+                </Link>
+                <Link
+                  to="/admin/dashboard"
+                  className="py-2.5 px-3 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.1em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                  <span>Admin</span>
                 </Link>
               </div>
             </div>
