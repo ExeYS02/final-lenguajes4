@@ -1,144 +1,146 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
-  Paperclip,
+  RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Ticket,
   User,
 } from 'lucide-react';
-
-const INITIAL_EMAILS = [
-  {
-    id: 1,
-    sender: 'Sofía Mendoza',
-    email: 'sofia.mendoza@atelier.es',
-    res: 'RES-8942',
-    shortTime: '10:24',
-    date: 'Hoy, 10:24 h',
-    subject: 'Solicitud de check-in anticipado y traslado',
-    preview:
-      'Buenos días, llegamos en el vuelo de las 09:30 y nos gustaría saber si la Suite 402 podría estar disponible...',
-    status: 'urgent',
-    badge: 'Urgente',
-    paragraphs: [
-      'Buenos días,',
-      'Llegamos a la ciudad en el vuelo de las 09:30 y nos gustaría saber si la Suite 402 podría estar disponible para un check-in anticipado alrededor de las 11:00 h.',
-      'Adicionalmente, ¿sería posible coordinar un traslado privado desde el aeropuerto? Agradecemos de antemano su amable gestión.',
-    ],
-    signOff: 'Cordialmente, Sofía Mendoza',
-  },
-  {
-    id: 2,
-    sender: 'Alejandro Valdés',
-    email: 'a.valdes@grupoarte.com',
-    res: 'RES-8910',
-    shortTime: '09:15',
-    date: 'Hoy, 09:15 h',
-    subject: 'Reserva de mesa en restaurante privado',
-    preview:
-      'Estimado equipo, celebramos nuestro aniversario este viernes y deseamos reservar el salón privado para cenar...',
-    status: 'unanswered',
-    badge: 'Sin responder',
-    paragraphs: [
-      'Estimado equipo,',
-      'Celebramos nuestro aniversario este viernes y deseamos reservar el salón privado para cenar a las 21:00 h (2 personas). ¿Cuentan con menú degustación y maridaje?',
-    ],
-    signOff: 'Un saludo, Alejandro Valdés',
-  },
-  {
-    id: 3,
-    sender: 'Claire Beaumont',
-    email: 'c.beaumont@maisonparis.fr',
-    res: 'RES-8874',
-    shortTime: 'Ayer',
-    date: 'Ayer, 18:40 h',
-    subject: 'Factura fiscal de estancia corporativa',
-    preview:
-      'Muchas gracias por la atención recibida durante nuestra estancia. Adjunto los datos fiscales para el folio...',
-    status: 'answered',
-    badge: 'Respondido',
-    paragraphs: [
-      'Muchas gracias por la atención recibida durante nuestra estancia. Adjunto los datos fiscales para el folio correspondiente a la Suite 208.',
-    ],
-    signOff: 'Atentamente, Claire Beaumont',
-  },
-  {
-    id: 4,
-    sender: 'Mateo Domínguez',
-    email: 'mateo.dominguez@correo.es',
-    res: 'RES-8955',
-    shortTime: 'Ayer',
-    date: 'Ayer, 15:10 h',
-    subject: 'Alergia alimentaria y amenidades',
-    preview:
-      'Hola, quisiera confirmar que han registrado la nota sobre alergia severa a los frutos secos para nuestra llegada...',
-    status: 'unanswered',
-    badge: 'Sin responder',
-    paragraphs: [
-      'Hola,',
-      'Quisiera confirmar que han registrado la nota sobre alergia severa a los frutos secos para nuestra llegada el próximo lunes, especialmente respecto a las amenidades de bienvenida en la habitación.',
-    ],
-    signOff: 'Gracias, Mateo Domínguez',
-  },
-];
+import {
+  CONSULTA_FILTER_CHIPS,
+  CONSULTA_STATUS_META,
+  fetchConsultas,
+  responderConsulta,
+} from '../../services/consultasService';
 
 const QUICK_TEMPLATES = {
   confirmacion:
-    'Estimado/a huésped,\n\nEs un placer saludarle desde Hotel Mortadela. Confirmamos que su solicitud ha sido registrada y atendida por nuestro equipo de recepción.\n\nQuedamos a su entera disposición para cualquier detalle adicional.\n\nAtentamente,\nLucía Fernández — Recepción',
+    'Estimado/a huésped,\n\nEs un placer saludarle desde Hotel Mortadela. Confirmamos que su solicitud ha sido registrada y atendida por nuestro equipo de recepción.\n\nQuedamos a su entera disposición para cualquier detalle adicional.\n\nAtentamente,\nEquipo de Recepción — Hotel Mortadela',
   horarios:
-    'Estimado/a huésped,\n\nLe informamos que nuestro horario habitual de check-in es a partir de las 15:00 h y el check-out hasta las 12:00 h. No obstante, haremos todo lo posible por priorizar la preparación de su suite.\n\nAtentamente,\nLucía Fernández — Recepción',
+    'Estimado/a huésped,\n\nLe informamos que nuestro horario habitual de check-in es a partir de las 15:00 h y el check-out hasta las 12:00 h. No obstante, haremos todo lo posible por priorizar la preparación de su suite.\n\nAtentamente,\nEquipo de Recepción — Hotel Mortadela',
   vip:
-    'Estimado/a huésped,\n\nSerá un honor recibirle en Hotel Mortadela. Hemos coordinado personalmente sus preferencias con nuestro equipo de Concierge para garantizar una estancia inolvidable.\n\nAtentamente,\nLucía Fernández — Recepción',
+    'Estimado/a huésped,\n\nSerá un honor recibirle en Hotel Mortadela. Hemos coordinado personalmente sus preferencias con nuestro equipo de Concierge para garantizar una estancia inolvidable.\n\nAtentamente,\nEquipo de Recepción — Hotel Mortadela',
 };
 
-const FILTER_CHIPS = [
-  { id: 'all', label: 'Todos' },
-  { id: 'unanswered', label: 'Sin responder' },
-  { id: 'answered', label: 'Respondidos' },
-  { id: 'urgent', label: 'Urgentes' },
-];
+function getStatusMeta(estado) {
+  return (
+    CONSULTA_STATUS_META[estado] ?? {
+      label: estado ?? 'Pendiente',
+      badge: 'bg-surface-container text-on-surface-variant',
+    }
+  );
+}
 
-function getStatusBadgeClasses(status) {
-  if (status === 'urgent') {
-    return 'bg-error-container text-on-error-container';
-  }
-  if (status === 'unanswered') {
-    return 'bg-secondary-fixed text-on-secondary-fixed';
-  }
-  return 'bg-surface-container text-on-surface-variant';
+function formatShortDate(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+  });
+}
+
+function formatFullDateTime(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatOperatorName(perfiles) {
+  if (!perfiles) return 'Equipo de Recepción';
+  const full = `${perfiles.nombre ?? ''} ${perfiles.apellido ?? ''}`.trim();
+  return full || 'Equipo de Recepción';
 }
 
 function ResponderMail() {
-  const [emails, setEmails] = useState(INITIAL_EMAILS);
-  const [selectedId, setSelectedId] = useState(INITIAL_EMAILS[0].id);
+  const [emails, setEmails] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
   const [templateKey, setTemplateKey] = useState('');
   const [replyText, setReplyText] = useState('');
-  const [attachmentName, setAttachmentName] = useState('');
-  const [sentToast, setSentToast] = useState(false);
 
-  const filteredEmails = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return emails.filter((mail) => {
-      const matchesFilter =
-        activeFilter === 'all' || mail.status === activeFilter;
-      const matchesSearch =
-        !q ||
-        mail.sender.toLowerCase().includes(q) ||
-        mail.subject.toLowerCase().includes(q) ||
-        mail.res.toLowerCase().includes(q);
-      return matchesFilter && matchesSearch;
-    });
-  }, [emails, activeFilter, searchQuery]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [sentToast, setSentToast] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Consultar mensajes desde Supabase con filtros
+  useEffect(() => {
+    let cancelled = false;
+    const currentRequestId = ++requestIdRef.current;
+
+    async function run() {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      setLoading(true);
+      setError('');
+
+      try {
+        const data = await fetchConsultas({
+          estado: activeFilter,
+          busqueda: debouncedSearch,
+        });
+
+        if (cancelled || currentRequestId !== requestIdRef.current) return;
+
+        setEmails(data);
+        setSelectedId((prev) => {
+          if (prev && data.some((m) => m.id === prev)) return prev;
+          return data[0]?.id ?? null;
+        });
+      } catch (err) {
+        if (cancelled || currentRequestId !== requestIdRef.current) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron consultar los mensajes en la base de datos.'
+        );
+      } finally {
+        if (!cancelled && currentRequestId === requestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    }
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFilter, debouncedSearch, refreshTick]);
 
   const selectedEmail =
-    emails.find((m) => m.id === selectedId) || filteredEmails[0] || emails[0];
+    emails.find((m) => m.id === selectedId) || emails[0] || null;
 
   const handleSelectEmail = (id) => {
     setSelectedId(id);
     setSentToast(false);
+    setSubmitError('');
   };
 
   const handleTemplateChange = (e) => {
@@ -149,42 +151,72 @@ function ResponderMail() {
     }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    setAttachmentName(file ? file.name : '');
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+    if (!selectedEmail || !replyText.trim()) return;
+
+    setSubmitting(true);
+    setSubmitError('');
+    setSentToast(false);
+
+    try {
+      await responderConsulta({
+        consultaId: selectedEmail.id,
+        mensaje: replyText,
+      });
+      setSentToast(true);
+      setReplyText('');
+      setTemplateKey('');
+      setRefreshTick((prev) => prev + 1);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo enviar la respuesta a la base de datos.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSendReply = (e) => {
-    e.preventDefault();
-    if (!replyText.trim()) return;
+  const hasActiveFilters = searchQuery.trim() !== '' || activeFilter !== 'all';
 
-    setEmails((prev) =>
-      prev.map((mail) =>
-        mail.id === selectedEmail.id
-          ? { ...mail, status: 'answered', badge: 'Respondido' }
-          : mail
-      )
-    );
-    setSentToast(true);
-    setReplyText('');
-    setTemplateKey('');
-    setAttachmentName('');
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
+    setActiveFilter('all');
   };
 
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <section className="space-y-1.5">
-        <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
-          PORTAL DE OPERADORES · HAUTE HOSPITALITY
-        </p>
-        <h1 className="font-serif text-3xl md:text-4xl font-normal text-primary tracking-tight">
-          Responder mail
-        </h1>
-        <p className="text-sm text-on-surface-variant max-w-2xl">
-          Gestión centralizada de consultas de huéspedes, solicitudes especiales
-          de estancia y respuestas oficiales del equipo de recepción.
-        </p>
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
+            PORTAL DE OPERADORES · HAUTE HOSPITALITY
+          </p>
+          <h1 className="font-serif text-3xl md:text-4xl font-normal text-primary tracking-tight">
+            Responder mail
+          </h1>
+          <p className="text-sm text-on-surface-variant max-w-2xl">
+            Gestión centralizada de consultas de huéspedes, solicitudes
+            especiales de estancia y respuestas oficiales registradas en la base
+            de datos.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setRefreshTick((prev) => prev + 1)}
+          disabled={loading}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-xs font-medium text-primary hover:border-secondary hover:text-secondary transition-colors cursor-pointer disabled:opacity-60 self-start md:self-auto"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span>Actualizar</span>
+        </button>
       </section>
 
       {/* Barra de Búsqueda y Chips */}
@@ -198,13 +230,13 @@ function ResponderMail() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar por huésped, asunto o código de reserva..."
+            placeholder="Buscar por huésped, email, asunto o código de reserva..."
             className="w-full pl-9 pr-4 py-2 bg-transparent border-0 border-b border-outline-variant focus:border-secondary focus:outline-none text-xs text-primary placeholder:text-on-surface-variant/70 transition-colors"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {FILTER_CHIPS.map((chip) => {
+          {CONSULTA_FILTER_CHIPS.map((chip) => {
             const isActive = activeFilter === chip.id;
             return (
               <button
@@ -221,8 +253,30 @@ function ResponderMail() {
               </button>
             );
           })}
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Limpiar</span>
+            </button>
+          )}
         </div>
       </section>
+
+      {/* Error de carga */}
+      {error && (
+        <section
+          role="alert"
+          className="bg-error-container/60 border border-error/30 rounded-2xl p-5 flex items-center gap-3 text-on-error-container"
+        >
+          <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <p className="text-xs font-medium">{error}</p>
+        </section>
+      )}
 
       {/* Bandeja de Entrada + Compositor */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -233,19 +287,25 @@ function ResponderMail() {
               Bandeja de entrada
             </span>
             <span className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary whitespace-nowrap">
-              {filteredEmails.length}{' '}
-              {filteredEmails.length === 1 ? 'MENSAJE' : 'MENSAJES'}
+              {emails.length} {emails.length === 1 ? 'MENSAJE' : 'MENSAJES'}
             </span>
           </div>
 
           <div className="divide-y divide-outline-variant/40 max-h-[660px] overflow-y-auto">
-            {filteredEmails.length === 0 ? (
+            {loading && emails.length === 0 ? (
               <div className="p-8 text-center text-xs text-on-surface-variant">
-                No hay consultas que coincidan con el filtro seleccionado.
+                Consultando mensajes en la base de datos...
+              </div>
+            ) : emails.length === 0 ? (
+              <div className="p-8 text-center text-xs text-on-surface-variant">
+                {hasActiveFilters
+                  ? 'No hay consultas que coincidan con el filtro seleccionado.'
+                  : 'No hay consultas registradas en la base de datos.'}
               </div>
             ) : (
-              filteredEmails.map((mail) => {
+              emails.map((mail) => {
                 const isSelected = selectedEmail?.id === mail.id;
+                const statusMeta = getStatusMeta(mail.estado);
                 return (
                   <button
                     key={mail.id}
@@ -259,28 +319,26 @@ function ResponderMail() {
                   >
                     <div className="flex items-start justify-between gap-2 mb-1">
                       <span className="text-sm font-semibold text-primary">
-                        {mail.sender}
+                        {mail.nombre}
                       </span>
                       <span className="text-xs text-on-surface-variant shrink-0">
-                        {mail.shortTime}
+                        {formatShortDate(mail.created_at)}
                       </span>
                     </div>
                     <p className="text-xs font-medium text-primary mb-1 truncate">
-                      {mail.subject}
+                      {mail.asunto}
                     </p>
                     <p className="text-xs text-on-surface-variant line-clamp-2 mb-2.5 leading-relaxed">
-                      {mail.preview}
+                      {mail.mensaje}
                     </p>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant">
-                        {mail.res}
+                        {mail.reservas?.codigo || 'Consulta general'}
                       </span>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-[0.12em] font-semibold ${getStatusBadgeClasses(
-                          mail.status
-                        )}`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-[0.12em] font-semibold ${statusMeta.badge}`}
                       >
-                        {mail.badge}
+                        {statusMeta.label}
                       </span>
                     </div>
                   </button>
@@ -291,53 +349,82 @@ function ResponderMail() {
         </div>
 
         {/* Columna Derecha: Detalle y Respuesta */}
-        {selectedEmail && (
+        {selectedEmail ? (
           <div className="lg:col-span-7 bg-surface-container-lowest border border-primary/10 rounded-2xl p-5 md:p-7 ambient-shadow">
             <div className="pb-5 border-b border-outline-variant/50 mb-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span
-                  className={`px-3 py-1 rounded-full text-[10px] uppercase tracking-[0.14em] font-semibold ${getStatusBadgeClasses(
-                    selectedEmail.status
-                  )}`}
+                  className={`px-3 py-1 rounded-full text-[10px] uppercase tracking-[0.14em] font-semibold ${
+                    getStatusMeta(selectedEmail.estado).badge
+                  }`}
                 >
-                  {selectedEmail.badge}
+                  {getStatusMeta(selectedEmail.estado).label}
                 </span>
                 <span className="text-xs text-on-surface-variant">
-                  {selectedEmail.date}
+                  {formatFullDateTime(selectedEmail.created_at)}
                 </span>
               </div>
 
               <h2 className="font-serif text-2xl font-semibold text-primary mb-3">
-                {selectedEmail.subject}
+                {selectedEmail.asunto}
               </h2>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-on-surface-variant">
                 <div className="flex items-center gap-1.5">
                   <User className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="text-primary font-medium">
-                    {selectedEmail.sender}
+                    {selectedEmail.nombre}
                   </span>
                   <span>&lt;{selectedEmail.email}&gt;</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Reserva:{' '}
-                    <strong className="text-primary font-semibold">
-                      {selectedEmail.res}
-                    </strong>
-                  </span>
-                </div>
+                {selectedEmail.reservas?.codigo && (
+                  <div className="flex items-center gap-1.5">
+                    <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      Reserva:{' '}
+                      <strong className="text-primary font-semibold">
+                        {selectedEmail.reservas.codigo}
+                      </strong>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Cuerpo del mensaje recibido */}
             <div className="bg-surface-container-low/60 rounded-2xl p-5 mb-6 text-sm text-on-surface space-y-3 leading-relaxed">
-              {selectedEmail.paragraphs.map((text, index) => (
-                <p key={index}>{text}</p>
-              ))}
-              <p className="pt-1 font-medium">{selectedEmail.signOff}</p>
+              {String(selectedEmail.mensaje || '')
+                .split('\n')
+                .filter((line) => line.trim() !== '')
+                .map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
             </div>
+
+            {/* Historial de respuestas registradas en BD */}
+            {selectedEmail.respuestas_consulta?.length > 0 && (
+              <div className="mb-6 space-y-3">
+                <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
+                  Respuestas registradas ({selectedEmail.respuestas_consulta.length})
+                </p>
+                {selectedEmail.respuestas_consulta.map((resp) => (
+                  <div
+                    key={resp.id}
+                    className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                      <span className="font-semibold text-primary">
+                        {formatOperatorName(resp.perfiles)}
+                      </span>
+                      <span>{formatFullDateTime(resp.fecha_envio)}</span>
+                    </div>
+                    <p className="text-sm text-on-surface whitespace-pre-line leading-relaxed">
+                      {resp.mensaje}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Compositor de Respuesta */}
             <form onSubmit={handleSendReply} className="space-y-4">
@@ -355,7 +442,9 @@ function ResponderMail() {
                   className="bg-surface-container-low border-0 border-b border-outline-variant rounded-t-lg px-3.5 py-2 text-xs text-primary focus:border-secondary focus:outline-none cursor-pointer min-w-[230px]"
                 >
                   <option value="">Plantilla rápida (opcional)...</option>
-                  <option value="confirmacion">Confirmación de solicitud</option>
+                  <option value="confirmacion">
+                    Confirmación de solicitud
+                  </option>
                   <option value="horarios">Información de horarios</option>
                   <option value="vip">Atención VIP</option>
                 </select>
@@ -366,29 +455,26 @@ function ResponderMail() {
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   rows={6}
+                  required
                   placeholder="Escriba aquí la respuesta oficial para el huésped..."
                   className="w-full bg-surface-container-low/40 border-0 border-b border-outline-variant rounded-t-xl p-4 text-sm text-primary placeholder:text-on-surface-variant/60 focus:border-secondary focus:outline-none transition-colors resize-y"
                 />
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-on-surface-variant hover:text-secondary transition-colors">
-                  <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-[240px]">
-                    {attachmentName || 'Adjuntar archivo o folio'}
-                  </span>
-                  <input
-                    type="file"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
+              {submitError && (
+                <div className="p-3.5 rounded-xl bg-error-container/60 text-on-error-container text-xs font-medium flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
 
+              <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary hover:bg-secondary transition-colors px-7 py-3 rounded-full text-xs font-medium shadow-sm cursor-pointer"
+                  disabled={submitting || !replyText.trim()}
+                  className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary hover:bg-secondary transition-colors px-7 py-3 rounded-full text-xs font-medium shadow-sm cursor-pointer disabled:opacity-60"
                 >
-                  <span>Enviar respuesta</span>
+                  <span>{submitting ? 'Enviando...' : 'Enviar respuesta'}</span>
                   <Send className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
@@ -398,11 +484,15 @@ function ResponderMail() {
               <div className="mt-5 p-3.5 rounded-xl bg-secondary-fixed text-on-secondary-fixed text-xs font-medium flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
                 <span>
-                  Respuesta oficial enviada correctamente al huésped (vista
-                  previa).
+                  Respuesta oficial guardada en la base de datos correctamente.
                 </span>
               </div>
             )}
+          </div>
+        ) : (
+          <div className="lg:col-span-7 bg-surface-container-lowest border border-primary/10 rounded-2xl p-10 text-center text-sm text-on-surface-variant">
+            Selecciona una consulta de la bandeja de entrada para ver su detalle
+            y responder.
           </div>
         )}
       </section>
