@@ -61,3 +61,17 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
 | Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.44s` (`dist/assets/*.css` `62.17 kB`, `*.js` `381.22 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
+
+---
+
+## 4. Ajustes de Diseño Acordados (Reservas, Consultas y Login Generalizado)
+
+- **[`frontend/src/pages/operador/GestionReservas.jsx`](../frontend/src/pages/operador/GestionReservas.jsx)**:
+  - Eliminado *Transferencia Bancaria* del modal de pago para dejar exactamente los 3 métodos de la BD (`tarjeta`, `efectivo`, `mercadopago`) en una grilla de 3 columnas.
+  - Confirmado el *Folio de Estadía* sin línea de IVA (mostrando *Total de reserva*, *Total abonado* y *Saldo pendiente* en ARS).
+- **[`frontend/src/pages/Home.jsx`](../frontend/src/pages/Home.jsx)**:
+  - Agregados los campos **Nombre**, **Apellido** y **Asunto** al formulario de *Consultas & Asistencia*.
+- **[`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx)**:
+  - Generalizado el copy para los 3 roles: *Portal Integral*, *Atención Personalizada*, *Bienvenido*, *Acceso al sistema*, nueva bajada descriptiva, pestaña *Ingreso* y campo *Correo Electrónico*.
+  - Eliminados el checkbox *Mantener mi sesión activa*, el bloque *Club Mortadela Privilege*, las insignias *Heritage Collection 2026* / *Encriptación 256-Bit SSL* y las leyendas legales, reemplazando el pie por la insignia en globo **Portal Seguro**.
+  - Mantenida sin cambios la columna izquierda oscura y el botón provisional *Entrar como operador*.

@@ -4,7 +4,6 @@ import {
   Banknote,
   CheckCircle2,
   CreditCard,
-  Landmark,
   RefreshCw,
   RotateCcw,
   Search,
@@ -22,7 +21,6 @@ import {
 
 const PAYMENT_METHODS = [
   { id: 'tarjeta', label: 'Tarjeta de Crédito/Débito', Icon: CreditCard },
-  { id: 'transferencia', label: 'Transferencia Bancaria', Icon: Landmark },
   { id: 'efectivo', label: 'Efectivo', Icon: Banknote },
   { id: 'mercadopago', label: 'Mercado Pago', Icon: Wallet },
 ];
@@ -771,7 +769,7 @@ function GestionReservas() {
                     <span className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-2.5">
                       Método seleccionado
                     </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {PAYMENT_METHODS.map(({ id, label, Icon }) => {
                         const isSelected = selectedPaymentMethod === id;
                         return (

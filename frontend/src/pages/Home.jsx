@@ -544,6 +544,42 @@ function Home() {
               className="space-y-6"
               onSubmit={(e) => e.preventDefault()}
             >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label
+                    htmlFor="consulta-nombre"
+                    className="block text-xs uppercase font-bold tracking-wider text-brand-muted mb-2"
+                  >
+                    Nombre
+                  </label>
+                  <input
+                    id="consulta-nombre"
+                    name="nombre"
+                    type="text"
+                    placeholder="Ingrese su nombre"
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="consulta-apellido"
+                    className="block text-xs uppercase font-bold tracking-wider text-brand-muted mb-2"
+                  >
+                    Apellido
+                  </label>
+                  <input
+                    id="consulta-apellido"
+                    name="apellido"
+                    type="text"
+                    placeholder="Ingrese su apellido"
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label
                   htmlFor="consulta-email"
@@ -556,6 +592,23 @@ function Home() {
                   name="email"
                   type="email"
                   placeholder="ejemplo@correo.com"
+                  required
+                  className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="consulta-asunto"
+                  className="block text-xs uppercase font-bold tracking-wider text-brand-muted mb-2"
+                >
+                  Asunto
+                </label>
+                <input
+                  id="consulta-asunto"
+                  name="asunto"
+                  type="text"
+                  placeholder="Ej. Consulta de disponibilidad, traslado o solicitud especial"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
                 />

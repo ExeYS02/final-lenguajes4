@@ -2,14 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  ArrowUpRight,
-  Award,
   Compass,
   Eye,
   EyeOff,
   Headphones,
   KeyRound,
-  Lock,
   LockOpen,
   Mail,
   ShieldCheck,
@@ -49,7 +46,7 @@ function Login() {
             <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md text-on-surface">
               <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
               <span className="uppercase tracking-widest text-[10px] font-semibold">
-                Portal Huésped &amp; Membresías
+                Portal Integral
               </span>
             </div>
             <span className="text-surface-container-lowest/90 uppercase tracking-widest text-[10px] font-semibold">
@@ -66,22 +63,6 @@ function Login() {
             <p className="text-surface-container-high uppercase tracking-widest text-[11px] font-semibold">
               Concierge Mortadela • Buenos Aires
             </p>
-            <div className="mt-8 pt-6 border-t border-white/15 flex items-center justify-between gap-4 text-surface-container-lowest/85 text-xs">
-              <div className="flex items-center gap-2">
-                <Award
-                  className="w-4 h-4 text-secondary-fixed shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Heritage Collection 2026</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Lock
-                  className="w-4 h-4 text-secondary-fixed shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Encriptación 256-Bit SSL</span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -100,21 +81,21 @@ function Login() {
               className="flex items-center gap-1.5 text-on-surface-variant hover:text-secondary transition-colors duration-300 text-xs font-medium"
             >
               <Headphones className="w-4 h-4" aria-hidden="true" />
-              <span>Atención Concierge</span>
+              <span>Atención Personalizada</span>
             </Link>
           </div>
 
           <div className="max-w-md w-full mx-auto">
             <div className="mb-8">
               <span className="text-[11px] uppercase text-secondary font-semibold tracking-[0.2em] block mb-2">
-                Bienvenido a Casa
+                Bienvenido
               </span>
               <h1 className="font-serif text-4xl text-on-surface tracking-tight mb-2">
-                Acceso a Huéspedes
+                Acceso al sistema
               </h1>
               <p className="text-sm text-on-surface-variant leading-relaxed">
-                Ingrese sus credenciales para gestionar sus reservas activas,
-                solicitudes de mayordomía y amenidades personalizadas.
+                Ingrese sus credenciales para ingresar a su portal personalizado
+                y poder realizar las acciones que necesite.
               </p>
             </div>
 
@@ -135,7 +116,7 @@ function Login() {
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                Membresía / Email
+                Ingreso
               </button>
               <button
                 type="button"
@@ -152,7 +133,7 @@ function Login() {
               </button>
             </div>
 
-            {/* Formulario 1: Membresía / Email */}
+            {/* Formulario 1: Ingreso */}
             {activeTab === 'credentials' ? (
               <form
                 className="space-y-6"
@@ -164,7 +145,7 @@ function Login() {
                       htmlFor="login-email"
                       className="text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold"
                     >
-                      Correo Electrónico o N° Club
+                      Correo Electrónico
                     </label>
                     <span className="text-xs text-outline hidden sm:inline">
                       Ej. d.salinas@dominio.com
@@ -225,27 +206,6 @@ function Login() {
                         <Eye className="w-4 h-4" />
                       )}
                     </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1 gap-2">
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      id="remember-me"
-                      name="remember"
-                      type="checkbox"
-                      className="w-4 h-4 rounded accent-secondary cursor-pointer"
-                    />
-                    <span className="text-xs text-on-surface-variant">
-                      Mantener mi sesión activa en este dispositivo
-                    </span>
-                  </label>
-                  <div className="hidden sm:flex items-center gap-1 text-[10px] text-outline uppercase tracking-wider font-semibold shrink-0">
-                    <ShieldCheck
-                      className="w-3.5 h-3.5 text-secondary"
-                      aria-hidden="true"
-                    />
-                    <span>Portal Seguro</span>
                   </div>
                 </div>
 
@@ -343,50 +303,15 @@ function Login() {
               </Link>
             </div>
 
-            {/* Banda Membresía */}
-            <div className="mt-10 pt-6 pb-6 px-5 rounded-xl bg-surface-container-low/70 border border-brand-sand/40 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-center sm:text-left">
-                <span className="text-xs text-on-surface-variant block">
-                  ¿Aún no forma parte de nuestro círculo?
-                </span>
-                <span className="text-[11px] uppercase tracking-wider text-secondary font-semibold">
-                  Club Mortadela Privilege
-                </span>
+            {/* Insignia Portal Seguro */}
+            <div className="mt-8 flex justify-center">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-low border border-brand-sand/60 text-[11px] text-on-surface-variant uppercase tracking-[0.14em] font-semibold">
+                <ShieldCheck
+                  className="w-4 h-4 text-secondary shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Portal Seguro</span>
               </div>
-              <a
-                href="#registro"
-                onClick={(e) => e.preventDefault()}
-                className="inline-flex items-center gap-1.5 py-2 px-4 rounded-full bg-surface-container-lowest text-on-surface text-[11px] uppercase tracking-wider font-semibold border border-brand-sand/60 shadow-sm hover:shadow-md hover:bg-secondary-fixed/30 transition-all duration-300 shrink-0"
-              >
-                <span>Solicitar Membresía</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-            </div>
-
-            {/* Enlaces legales / concierge */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-outline text-xs">
-              <a
-                href="#privacidad"
-                onClick={(e) => e.preventDefault()}
-                className="hover:text-on-surface transition-colors"
-              >
-                Protocolo de Privacidad
-              </a>
-              <span className="text-brand-sand">•</span>
-              <Link
-                to="/#consultas"
-                className="hover:text-on-surface transition-colors"
-              >
-                Recepción 24 Horas
-              </Link>
-              <span className="text-brand-sand">•</span>
-              <a
-                href="#terminos"
-                onClick={(e) => e.preventDefault()}
-                className="hover:text-on-surface transition-colors"
-              >
-                Términos de Hospedaje
-              </a>
             </div>
           </div>
         </div>
