@@ -9,16 +9,20 @@ import {
   KeyRound,
   LockOpen,
   Mail,
+  Phone,
   ShieldCheck,
   Ticket,
+  User,
   UserCheck,
   UserCog,
 } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
 
 function Login() {
+  const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [activeTab, setActiveTab] = useState('credentials');
   const [showPassword, setShowPassword] = useState(false);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
 
   return (
     <div className="relative w-full min-h-[calc(100vh-8.5rem)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-12 bg-surface overflow-hidden">
@@ -86,201 +90,388 @@ function Login() {
           </div>
 
           <div className="max-w-md w-full mx-auto">
-            <div className="mb-8">
-              <span className="text-[11px] uppercase text-secondary font-semibold tracking-[0.2em] block mb-2">
-                Bienvenido
-              </span>
-              <h1 className="font-serif text-4xl text-on-surface tracking-tight mb-2">
-                Acceso al sistema
-              </h1>
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                Ingrese sus credenciales para ingresar a su portal personalizado
-                y poder realizar las acciones que necesite.
-              </p>
-            </div>
-
-            {/* Selector de pestañas (solo estado visual) */}
-            <div
-              className="flex rounded-full p-1 bg-surface-container-low mb-8"
-              role="tablist"
-              aria-label="Modo de acceso"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'credentials'}
-                onClick={() => setActiveTab('credentials')}
-                className={`flex-1 py-2.5 px-4 rounded-full text-xs font-medium text-center transition-all duration-300 cursor-pointer ${
-                  activeTab === 'credentials'
-                    ? 'bg-surface-container-lowest text-on-surface shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                Ingreso
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'reservation'}
-                onClick={() => setActiveTab('reservation')}
-                className={`flex-1 py-2.5 px-4 rounded-full text-xs font-medium text-center transition-all duration-300 cursor-pointer ${
-                  activeTab === 'reservation'
-                    ? 'bg-surface-container-lowest text-on-surface shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                Código de Reserva
-              </button>
-            </div>
-
-            {/* Formulario 1: Ingreso */}
-            {activeTab === 'credentials' ? (
-              <form
-                className="space-y-6"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <div>
-                  <div className="flex justify-between items-center mb-1.5 gap-2">
-                    <label
-                      htmlFor="login-email"
-                      className="text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold"
-                    >
-                      Correo Electrónico
-                    </label>
-                    <span className="text-xs text-outline hidden sm:inline">
-                      Ej. d.salinas@dominio.com
-                    </span>
-                  </div>
-                  <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
-                      <Mail className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <input
-                      id="login-email"
-                      name="email"
-                      type="email"
-                      placeholder="su-cuenta@hotelmortadela.com"
-                      required
-                      className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
-                    />
-                  </div>
+            {isRegisterMode ? (
+              <>
+                <div className="mb-8">
+                  <span className="text-[11px] uppercase text-secondary font-semibold tracking-[0.2em] block mb-2">
+                    Nuevo Registro
+                  </span>
+                  <h1 className="font-serif text-4xl text-on-surface tracking-tight mb-2">
+                    Crear cuenta
+                  </h1>
+                  <p className="text-sm text-on-surface-variant leading-relaxed">
+                    Complete los siguientes campos con sus datos personales para
+                    registrarse en el sistema.
+                  </p>
                 </div>
 
-                <div>
-                  <div className="flex justify-between items-center mb-1.5 gap-2">
-                    <label
-                      htmlFor="login-password"
-                      className="text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold"
-                    >
-                      Contraseña Privada
-                    </label>
-                    <a
-                      href="#recuperar"
-                      onClick={(e) => e.preventDefault()}
-                      className="text-xs text-secondary hover:text-on-surface transition-colors underline underline-offset-4 decoration-secondary-fixed"
-                    >
-                      ¿Olvidó su contraseña?
-                    </a>
-                  </div>
-                  <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
-                      <LockOpen className="w-4 h-4" aria-hidden="true" />
+                <form
+                  className="space-y-5"
+                  onSubmit={(e) => e.preventDefault()}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="register-nombre"
+                        className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                      >
+                        Nombre
+                      </label>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <User className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="register-nombre"
+                          name="nombre"
+                          type="text"
+                          placeholder="Su nombre"
+                          required
+                          className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                      </div>
                     </div>
-                    <input
-                      id="login-password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••••••"
-                      required
-                      className="w-full pl-10 pr-12 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label="Alternar visibilidad de contraseña"
-                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
+
+                    <div>
+                      <label
+                        htmlFor="register-apellido"
+                        className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                      >
+                        Apellido
+                      </label>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <User className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="register-apellido"
+                          name="apellido"
+                          type="text"
+                          placeholder="Su apellido"
+                          required
+                          className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="register-email"
+                      className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
                     >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
+                      Email
+                    </label>
+                    <div className="relative group">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                        <Mail className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <input
+                        id="register-email"
+                        name="email"
+                        type="email"
+                        placeholder="su-cuenta@correo.com"
+                        required
+                        className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="register-telefono"
+                      className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                    >
+                      Teléfono
+                    </label>
+                    <div className="relative group">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                        <Phone className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <input
+                        id="register-telefono"
+                        name="telefono"
+                        type="tel"
+                        placeholder="Ej. +54 11 1234-5678"
+                        required
+                        className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="register-password"
+                      className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                    >
+                      Contraseña
+                    </label>
+                    <div className="relative group">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                        <LockOpen className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <input
+                        id="register-password"
+                        name="password"
+                        type={showRegisterPassword ? 'text' : 'password'}
+                        placeholder="••••••••••••"
+                        minLength={6}
+                        required
+                        className="w-full pl-10 pr-12 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegisterPassword((prev) => !prev)}
+                        aria-label="Alternar visibilidad de contraseña"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
+                      >
+                        {showRegisterPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      className="w-full group py-3.5 px-8 rounded-full bg-primary text-on-primary text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-secondary shadow-lg hover:shadow-xl active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Confirmar registración</span>
+                      <ArrowRight
+                        className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
-                </div>
 
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    className="w-full group py-3.5 px-8 rounded-full bg-primary text-on-primary text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-secondary shadow-lg hover:shadow-xl active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Ingresar al Santuario</span>
-                    <ArrowRight
-                      className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
-              </form>
+                  <p className="text-center text-xs text-on-surface-variant pt-1">
+                    ¿Ya eres cliente habitual?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRegisterMode(false);
+                        setActiveTab('credentials');
+                      }}
+                      className="text-secondary font-semibold hover:text-on-surface transition-colors underline underline-offset-4 decoration-secondary-fixed cursor-pointer"
+                    >
+                      Inicia Sesión
+                    </button>
+                  </p>
+                </form>
+              </>
             ) : (
-              /* Formulario 2: Código de Reserva */
-              <form
-                className="space-y-6"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <div>
-                  <label
-                    htmlFor="reservation-code"
-                    className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
-                  >
-                    Código de Confirmación (Locator)
-                  </label>
-                  <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
-                      <Ticket className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <input
-                      id="reservation-code"
-                      type="text"
-                      placeholder="Ej. MOR-8849-BA"
-                      className="uppercase w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
-                    />
-                  </div>
+              <>
+                <div className="mb-8">
+                  <span className="text-[11px] uppercase text-secondary font-semibold tracking-[0.2em] block mb-2">
+                    Bienvenido
+                  </span>
+                  <h1 className="font-serif text-4xl text-on-surface tracking-tight mb-2">
+                    Acceso al sistema
+                  </h1>
+                  <p className="text-sm text-on-surface-variant leading-relaxed">
+                    Ingrese sus credenciales para ingresar a su portal
+                    personalizado y poder realizar las acciones que necesite.
+                  </p>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="guest-lastname"
-                    className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
-                  >
-                    Apellido Principal del Huésped
-                  </label>
-                  <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
-                      <UserCheck className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <input
-                      id="guest-lastname"
-                      type="text"
-                      placeholder="Ej. Salinas Pellegrini"
-                      className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-2">
+                {/* Selector de pestañas (solo estado visual) */}
+                <div
+                  className="flex rounded-full p-1 bg-surface-container-low mb-8"
+                  role="tablist"
+                  aria-label="Modo de acceso"
+                >
                   <button
-                    type="submit"
-                    className="w-full group py-3.5 px-8 rounded-full bg-secondary text-on-secondary text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-primary shadow-lg hover:shadow-xl active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'credentials'}
+                    onClick={() => setActiveTab('credentials')}
+                    className={`flex-1 py-2.5 px-4 rounded-full text-xs font-medium text-center transition-all duration-300 cursor-pointer ${
+                      activeTab === 'credentials'
+                        ? 'bg-surface-container-lowest text-on-surface shadow-sm'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
                   >
-                    <span>Localizar Mi Estadía</span>
-                    <Compass
-                      className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
+                    Ingreso
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'reservation'}
+                    onClick={() => setActiveTab('reservation')}
+                    className={`flex-1 py-2.5 px-4 rounded-full text-xs font-medium text-center transition-all duration-300 cursor-pointer ${
+                      activeTab === 'reservation'
+                        ? 'bg-surface-container-lowest text-on-surface shadow-sm'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    Código de Reserva
                   </button>
                 </div>
-              </form>
+
+                {/* Formulario 1: Ingreso */}
+                {activeTab === 'credentials' ? (
+                  <form
+                    className="space-y-6"
+                    onSubmit={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <div className="flex justify-between items-center mb-1.5 gap-2">
+                        <label
+                          htmlFor="login-email"
+                          className="text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold"
+                        >
+                          Correo Electrónico
+                        </label>
+                        <span className="text-xs text-outline hidden sm:inline">
+                          Ej. d.salinas@dominio.com
+                        </span>
+                      </div>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <Mail className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="login-email"
+                          name="email"
+                          type="email"
+                          placeholder="su-cuenta@hotelmortadela.com"
+                          required
+                          className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1.5 gap-2">
+                        <label
+                          htmlFor="login-password"
+                          className="text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold"
+                        >
+                          Contraseña Privada
+                        </label>
+                        <a
+                          href="#recuperar"
+                          onClick={(e) => e.preventDefault()}
+                          className="text-xs text-secondary hover:text-on-surface transition-colors underline underline-offset-4 decoration-secondary-fixed"
+                        >
+                          ¿Olvidó su contraseña?
+                        </a>
+                      </div>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <LockOpen className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="login-password"
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder="••••••••••••"
+                          required
+                          className="w-full pl-10 pr-12 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label="Alternar visibilidad de contraseña"
+                          className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        className="w-full group py-3.5 px-8 rounded-full bg-primary text-on-primary text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-secondary shadow-lg hover:shadow-xl active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <span>Ingresar al Santuario</span>
+                        <ArrowRight
+                          className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+
+                    <p className="text-center text-xs text-on-surface-variant pt-1">
+                      ¿Todavía no tienes cuenta?{' '}
+                      <button
+                        type="button"
+                        onClick={() => setIsRegisterMode(true)}
+                        className="text-secondary font-semibold hover:text-on-surface transition-colors underline underline-offset-4 decoration-secondary-fixed cursor-pointer"
+                      >
+                        Registrate
+                      </button>
+                    </p>
+                  </form>
+                ) : (
+                  /* Formulario 2: Código de Reserva */
+                  <form
+                    className="space-y-6"
+                    onSubmit={(e) => e.preventDefault()}
+                  >
+                    <div>
+                      <label
+                        htmlFor="reservation-code"
+                        className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                      >
+                        Código de Confirmación (Locator)
+                      </label>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <Ticket className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="reservation-code"
+                          type="text"
+                          placeholder="Ej. MOR-8849-BA"
+                          className="uppercase w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="guest-lastname"
+                        className="block text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1.5"
+                      >
+                        Apellido Principal del Huésped
+                      </label>
+                      <div className="relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline group-focus-within:text-secondary transition-colors">
+                          <UserCheck className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <input
+                          id="guest-lastname"
+                          type="text"
+                          placeholder="Ej. Salinas Pellegrini"
+                          className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl border border-brand-sand/60 text-on-surface text-sm placeholder:text-outline/70 focus:outline-none focus:bg-surface-container-lowest focus:border-brand-gold focus:shadow-md transition-all duration-300"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        className="w-full group py-3.5 px-8 rounded-full bg-secondary text-on-secondary text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-primary shadow-lg hover:shadow-xl active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <span>Localizar Mi Estadía</span>
+                        <Compass
+                          className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </>
             )}
 
             {/* Acceso provisional al Portal Operador (eliminar al configurar Auth) */}
