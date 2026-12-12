@@ -22,6 +22,14 @@ import {
   Wine,
 } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
+import { ROOM_CATEGORIES } from '../constants/roomsCatalog';
+
+const ROOM_PERK_ICONS = {
+  'suite-presidencial': Gem,
+  'suite-deluxe': Wine,
+  'habitacion-superior': Wifi,
+  'habitacion-estandar': Wifi,
+};
 
 const HERO_SLIDES = [
   {
@@ -56,45 +64,6 @@ const HERO_SLIDES = [
     ctaHref: '#servicios',
     image: '/images/hero-3.jpg',
     alt: 'Restaurante Gourmet y Coctelería de Autor',
-  },
-];
-
-const FEATURED_ROOMS = [
-  {
-    id: 'deluxe-king',
-    name: 'Deluxe King Garden',
-    price: 'Desde $210 / noche',
-    specs: ['35 m²', 'Cama King', 'Vista al Jardín'],
-    description:
-      'Amplio balcón terraza privado hacia los jardines interiores, baño revestido en mármol con ducha escocesa.',
-    perk: 'WiFi 6 • Desayuno',
-    PerkIcon: Wifi,
-    image: '/images/room-deluxe.jpg',
-    alt: 'Habitación Deluxe King',
-  },
-  {
-    id: 'master-suite',
-    name: 'Master Suite & Jacuzzi',
-    price: 'Desde $340 / noche',
-    specs: ['55 m²', 'Cama King Super', 'Jacuzzi'],
-    description:
-      'Sala de estar integrada, tina de hidromasaje panorámica y carta exclusiva de almohadas artesanales.',
-    perk: 'Bar de cortesía',
-    PerkIcon: Wine,
-    image: '/images/room-suite.jpg',
-    alt: 'Master Suite con Terraza Privada',
-  },
-  {
-    id: 'penthouse',
-    name: 'Mortadela Penthouse',
-    price: 'Desde $580 / noche',
-    specs: ['90 m²', 'Piso Exclusivo', 'Mayordomo'],
-    description:
-      'La cúspide del confort: terraza privada de 360°, chimenea de leña, servicio de conserjería personalizada 24/7.',
-    perk: 'VIP Concierge',
-    PerkIcon: Gem,
-    image: '/images/room-penthouse.jpg',
-    alt: 'Penthouse Mortadela Signature',
   },
 ];
 
@@ -337,29 +306,30 @@ function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {FEATURED_ROOMS.map((room) => {
-            const PerkIcon = room.PerkIcon;
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {ROOM_CATEGORIES.map((room) => {
+            const PerkIcon = ROOM_PERK_ICONS[room.id] || Wifi;
+            const specs = [room.area, room.bedLabel, room.capacityLabel];
             return (
               <article
                 key={room.id}
                 className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-stone-100 flex flex-col group"
               >
-                <div className="relative h-64 overflow-hidden">
+                <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
                   <SafeImage
                     src={room.image}
                     alt={room.alt}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
-                  <span className="absolute top-4 right-4 bg-brand-charcoal/85 text-white text-[11px] tracking-wider uppercase px-3 py-1 rounded-full backdrop-blur-sm">
-                    {room.price}
+                  <span className="absolute top-3 right-3 bg-brand-charcoal/85 text-white text-[10px] tracking-wider uppercase px-2.5 py-1 rounded-full backdrop-blur-sm">
+                    {room.priceShort}
                   </span>
                 </div>
-                <div className="p-6 flex-1 flex flex-col justify-between">
+                <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-stone-400 text-xs mb-2">
-                      {room.specs.map((spec, index) => (
-                        <span key={spec} className="inline-flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-stone-400 text-[11px] mb-2">
+                      {specs.map((spec, index) => (
+                        <span key={spec} className="inline-flex items-center gap-1.5">
                           {index > 0 && <span>•</span>}
                           <span>{spec}</span>
                         </span>
@@ -373,17 +343,17 @@ function Home() {
                     </p>
                   </div>
 
-                  <div className="pt-6 mt-4 border-t border-stone-100 flex items-center justify-between">
-                    <span className="text-xs text-brand-muted font-medium inline-flex items-center gap-1.5">
+                  <div className="pt-5 mt-4 border-t border-stone-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-brand-muted font-medium inline-flex items-center gap-1.5">
                       <PerkIcon
-                        className="w-3.5 h-3.5 text-brand-bronze"
+                        className="w-3.5 h-3.5 text-brand-bronze shrink-0"
                         aria-hidden="true"
                       />
                       <span>{room.perk}</span>
                     </span>
                     <a
                       href="#reservar"
-                      className="text-xs font-semibold tracking-wider text-brand-charcoal uppercase hover:text-brand-gold inline-flex items-center gap-1 transition-colors"
+                      className="text-xs font-semibold tracking-wider text-brand-charcoal uppercase hover:text-brand-gold inline-flex items-center gap-1 transition-colors shrink-0"
                     >
                       <span>Reservar</span>
                       <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

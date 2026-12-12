@@ -474,9 +474,9 @@ function Login() {
               </>
             )}
 
-            {/* Acceso provisional al Portal Operador (eliminar al configurar Auth) */}
+            {/* Acceso provisional a Portales (eliminar al configurar Auth) */}
             <div className="mt-6 pt-5 border-t border-dashed border-brand-gold/60">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[10px] uppercase tracking-[0.16em] font-semibold text-brand-bronze">
                   Acceso provisional de desarrollo
                 </span>
@@ -484,14 +484,22 @@ function Login() {
                   Temporal
                 </span>
               </div>
-              <Link
-                to="/operador/habitaciones"
-                className="w-full py-3 px-6 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-xs uppercase tracking-[0.16em] font-semibold transition-all duration-300 flex items-center justify-center gap-2"
-              >
-                <UserCog className="w-4 h-4 text-secondary" aria-hidden="true" />
-                <span>Entrar como operador</span>
-                <ArrowRight className="w-4 h-4 text-secondary" aria-hidden="true" />
-              </Link>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Link
+                  to="/usuario/informacion"
+                  className="py-2.5 px-4 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.12em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
+                >
+                  <User className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                  <span>Entrar como usuario</span>
+                </Link>
+                <Link
+                  to="/operador/habitaciones"
+                  className="py-2.5 px-4 rounded-full border border-brand-gold bg-surface-container-low hover:bg-secondary-fixed/40 text-on-surface text-[11px] uppercase tracking-[0.12em] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5"
+                >
+                  <UserCog className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                  <span>Entrar como operador</span>
+                </Link>
+              </div>
             </div>
 
             {/* Insignia Portal Seguro */}

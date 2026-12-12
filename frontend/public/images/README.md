@@ -1,14 +1,15 @@
 # Imágenes del Hotel
 
-Colocá las fotografías del hotel en esta carpeta (`frontend/public/images/`) con estos nombres para que se muestren automáticamente en el sitio (si todavía no las agregaste, las vistas muestran un fondo editorial degradado sin íconos rotos):
+Imágenes estáticas del sitio ubicadas en `frontend/public/images/`:
 
-| Archivo | Uso en la interfaz |
-| --- | --- |
-| `hero-1.jpg` | Carrusel principal — Slide 1 (Fachada / Piscina) |
-| `hero-2.jpg` | Carrusel principal — Slide 2 (Suite Penthouse) |
-| `hero-3.jpg` | Carrusel principal — Slide 3 (Gastronomía & Cava) |
-| `room-deluxe.jpg` | Tarjeta habitación — Deluxe King Garden |
-| `room-suite.jpg` | Tarjeta habitación — Master Suite & Jacuzzi |
-| `room-penthouse.jpg` | Tarjeta habitación — Mortadela Penthouse |
-| `location-map.jpg` | Sección Ubicación — Mapa / Entorno del hotel |
-| `login-suite.jpg` | Página Login — Fotografía editorial lateral |
+| Archivo | Uso en la interfaz | Estado |
+| --- | --- | --- |
+| `hero-1.jpg` | Carrusel Home — Slide 1 (Fachada / Piscina) | Cargada |
+| `hero-2.jpg` | Carrusel Home — Slide 2 (Suite Penthouse) | Cargada |
+| `hero-3.jpg` | Carrusel Home — Slide 3 (Gastronomía & Cava) | Cargada |
+| `room-presidencial.jpg` | Categoría definitiva — Suite Presidencial (Home y Portal Usuario) | Cargada (`512×263`) |
+| `room-deluxe.jpg` | Categoría definitiva — Suite Deluxe (Home y Portal Usuario) | Cargada (`512×279`) |
+| `room-superior.jpg` | Categoría definitiva — Habitación Superior (Home y Portal Usuario) | Cargada (`468×240`) |
+| `room-estandar.jpg` | Categoría definitiva — Habitación Estándar (Home y Portal Usuario) | Cargada (`512×263`) |
+| `location-map.jpg` | Sección Ubicación — Mapa / Entorno del hotel | Pendiente |
+| `login-suite.jpg` | Página Login — Fotografía editorial lateral (opcional) | Opcional (fondo oscuro) |

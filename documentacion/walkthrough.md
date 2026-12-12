@@ -75,3 +75,17 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
   - Generalizado el copy para los 3 roles: *Portal Integral*, *Atención Personalizada*, *Bienvenido*, *Acceso al sistema*, nueva bajada descriptiva, pestaña *Ingreso* y campo *Correo Electrónico*.
   - Eliminados el checkbox *Mantener mi sesión activa*, el bloque *Club Mortadela Privilege*, las insignias *Heritage Collection 2026* / *Encriptación 256-Bit SSL* y las leyendas legales, reemplazando el pie por la insignia en globo **Portal Seguro**.
   - Mantenida sin cambios la columna izquierda oscura y el botón provisional *Entrar como operador*.
+
+---
+
+## 5. Portal de Usuario (Huésped) y Categorías Definitivas de Habitaciones
+
+- **Catálogo compartido**: creado [`frontend/src/constants/roomsCatalog.js`](../frontend/src/constants/roomsCatalog.js) con las **4 categorías definitivas** (*Suite Presidencial*, *Suite Deluxe*, *Habitación Superior*, *Habitación Estándar*) y los 6 servicios del hotel.
+- **Imágenes definitivas**: copiadas en [`frontend/public/images/`](../frontend/public/images/README.md) (`room-presidencial.jpg`, `room-deluxe.jpg`, `room-superior.jpg`, `room-estandar.jpg`).
+- **Actualización de [`frontend/src/pages/Home.jsx`](../frontend/src/pages/Home.jsx)**: la sección *Nuestras Habitaciones* muestra ahora las 4 categorías definitivas en una grilla de 4 columnas (2 en tablet, 1 en móvil).
+- **Acceso temporal en [`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx)**: agregado botón provisional **"Entrar como usuario"** junto a *"Entrar como operador"* (y modo *Registrate* con campos Nombre, Apellido, Email, Teléfono y Contraseña).
+- **Layout compartido [`frontend/src/layouts/UserLayout.jsx`](../frontend/src/layouts/UserLayout.jsx)**: topbar + menú lateral colapsable con la versión final completa de los **4 ítems**:
+  1. `/usuario/informacion` → [`InformacionUsuario.jsx`](../frontend/src/pages/usuario/InformacionUsuario.jsx)
+  2. `/usuario/habitaciones` → [`TiposHabitacionesServicios.jsx`](../frontend/src/pages/usuario/TiposHabitacionesServicios.jsx)
+  3. `/usuario/reservar` → [`ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)
+  4. `/usuario/consulta` → [`ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)
