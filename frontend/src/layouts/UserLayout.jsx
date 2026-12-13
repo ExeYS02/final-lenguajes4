@@ -12,6 +12,8 @@ import {
   UserCircle,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { getRoleLabel } from '../services/authService';
 
 const USER_NAV_ITEMS = [
   {
@@ -40,10 +42,21 @@ function UserLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const { perfil, signOut } = useAuth();
 
-  const handleLogout = () => {
+  const displayName =
+    `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim() ||
+    perfil?.email ||
+    'Huésped';
+  const roleLabel = getRoleLabel(perfil?.rol);
+
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    navigate('/login');
+    try {
+      await signOut();
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   return (
@@ -96,10 +109,10 @@ function UserLayout() {
             </div>
             <div className="hidden sm:flex flex-col text-left">
               <span className="text-sm font-semibold text-on-surface leading-tight">
-                Carlos Mendoza
+                {displayName}
               </span>
               <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-secondary">
-                Usuario
+                {roleLabel}
               </span>
             </div>
           </div>

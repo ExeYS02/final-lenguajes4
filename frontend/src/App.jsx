@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from './components/ProtectedRoute';
 import MainLayout from './layouts/MainLayout';
 import OperatorLayout from './layouts/OperatorLayout';
 import UserLayout from './layouts/UserLayout';
@@ -26,30 +27,42 @@ function App() {
         <Route path="/login" element={<Login />} />
       </Route>
 
-      {/* Rutas del Portal de Huéspedes (Usuario) */}
-      <Route path="/usuario" element={<UserLayout />}>
-        <Route index element={<Navigate to="informacion" replace />} />
-        <Route path="informacion" element={<InformacionUsuario />} />
-        <Route path="habitaciones" element={<TiposHabitacionesServicios />} />
-        <Route path="reservar" element={<ReservaHabitacion />} />
-        <Route path="consulta" element={<ConsultaEmail />} />
+      {/* Rutas protegidas del Portal de Huéspedes (Usuario) */}
+      <Route element={<ProtectedRoute allowedRoles={['usuario']} />}>
+        <Route path="/usuario" element={<UserLayout />}>
+          <Route index element={<Navigate to="informacion" replace />} />
+          <Route path="informacion" element={<InformacionUsuario />} />
+          <Route
+            path="habitaciones"
+            element={<TiposHabitacionesServicios />}
+          />
+          <Route path="reservar" element={<ReservaHabitacion />} />
+          <Route path="consulta" element={<ConsultaEmail />} />
+        </Route>
       </Route>
 
-      {/* Rutas del Portal de Operadores */}
-      <Route path="/operador" element={<OperatorLayout />}>
-        <Route index element={<Navigate to="habitaciones" replace />} />
-        <Route path="habitaciones" element={<MapaHabitaciones />} />
-        <Route path="reservas" element={<GestionReservas />} />
-        <Route path="control-habitaciones" element={<ControlHabitaciones />} />
-        <Route path="consultas" element={<ResponderMail />} />
+      {/* Rutas protegidas del Portal de Operadores */}
+      <Route element={<ProtectedRoute allowedRoles={['operador']} />}>
+        <Route path="/operador" element={<OperatorLayout />}>
+          <Route index element={<Navigate to="habitaciones" replace />} />
+          <Route path="habitaciones" element={<MapaHabitaciones />} />
+          <Route path="reservas" element={<GestionReservas />} />
+          <Route
+            path="control-habitaciones"
+            element={<ControlHabitaciones />}
+          />
+          <Route path="consultas" element={<ResponderMail />} />
+        </Route>
       </Route>
 
-      {/* Rutas del Portal de Administrador */}
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardAdmin />} />
-        <Route path="habitaciones" element={<GestionHabitacionesAdmin />} />
-        <Route path="operadores" element={<GestionOperadoresAdmin />} />
+      {/* Rutas protegidas del Portal de Administrador */}
+      <Route element={<ProtectedRoute allowedRoles={['administrador']} />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardAdmin />} />
+          <Route path="habitaciones" element={<GestionHabitacionesAdmin />} />
+          <Route path="operadores" element={<GestionOperadoresAdmin />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -17,6 +17,8 @@ import {
   fetchClimaBuenosAires,
   fetchCotizacionesARS,
 } from '../services/externalApisService';
+import { getDefaultRouteByRole } from '../services/authService';
+import { useAuth } from '../context/useAuth';
 
 const NAV_ITEMS = [
   { label: 'INICIO', hash: '#inicio' },
@@ -57,6 +59,7 @@ function formatBuenosAiresTime() {
 
 function Header() {
   const location = useLocation();
+  const { session, perfil, isRecoveryFlow } = useAuth();
   const [currentTime, setCurrentTime] = useState(formatBuenosAiresTime);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -118,6 +121,10 @@ function Header() {
   const isHome = location.pathname === '/';
   const isLogin = location.pathname === '/login';
   const activeHash = isHome ? location.hash || '#inicio' : '';
+  const hasActivePortalSession = Boolean(session && perfil && !isRecoveryFlow);
+  const portalTarget = hasActivePortalSession
+    ? getDefaultRouteByRole(perfil.rol)
+    : '/login';
 
   const WeatherIcon = WEATHER_ICONS[weather.icon] || Sun;
 
@@ -189,7 +196,7 @@ function Header() {
         {/* Acciones de Usuario + Menú Mobile */}
         <div className="flex items-center gap-3">
           <Link
-            to="/login"
+            to={portalTarget}
             onClick={() => setMobileMenuOpen(false)}
             className={`inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-2.5 rounded-full text-xs font-semibold uppercase tracking-[0.16em] transition-all duration-300 shadow-sm hover:shadow-md active:scale-95 ${
               isLogin
@@ -198,7 +205,7 @@ function Header() {
             }`}
           >
             <User className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>INGRESAR</span>
+            <span>{hasActivePortalSession ? 'MI PORTAL' : 'INGRESAR'}</span>
           </Link>
 
           <button

@@ -12,6 +12,8 @@ import {
   UserCircle,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { getRoleLabel } from '../services/authService';
 
 const OPERATOR_NAV_ITEMS = [
   {
@@ -44,10 +46,21 @@ function OperatorLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const { perfil, signOut } = useAuth();
 
-  const handleLogout = () => {
+  const displayName =
+    `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim() ||
+    perfil?.email ||
+    'Operador';
+  const roleLabel = getRoleLabel(perfil?.rol);
+
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    navigate('/login');
+    try {
+      await signOut();
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   return (
@@ -100,10 +113,10 @@ function OperatorLayout() {
             </div>
             <div className="hidden sm:flex flex-col text-left">
               <span className="text-sm font-semibold text-on-surface leading-tight">
-                Lucía Fernández
+                {displayName}
               </span>
               <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-secondary">
-                Operador
+                {roleLabel}
               </span>
             </div>
           </div>

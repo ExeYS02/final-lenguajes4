@@ -59,7 +59,7 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Etapa | Comando | Resultado |
 | --- | --- | --- |
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
-| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.72s` (`dist/assets/*.css` `85.00 kB`, `*.js` `900.68 kB`) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.54s` (`dist/assets/*.css` `88.32 kB`, `*.js` `939.68 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
 
 ---
@@ -123,3 +123,28 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 - **[`frontend/src/components/Header.jsx`](../frontend/src/components/Header.jsx)**: header secundario conectado al clima en tiempo real de **Buenos Aires (CABA)**, reloj en zona horaria argentina y cotizaciones informativas en ARS.
 - **[`frontend/src/components/Footer.jsx`](../frontend/src/components/Footer.jsx)**: dirección actualizada a Av. Corrientes entre Maipú y Esmeralda y eliminada la sección *Club Privilegio*.
 - **[`frontend/src/pages/Home.jsx`](../frontend/src/pages/Home.jsx)**: barra de consulta con `DatePickerInput` + selector de *Tipo de habitación* + modal de disponibilidad con enlace a `/login`, tarifas en ARS desde Supabase, mapa interactivo con destaque al Obelisco (sin botón de Google Maps) y formulario *Consultas & Asistencia* conectado a Supabase.
+
+---
+
+## 8. Fase 2: Inicio de Sesión, Autenticación Real y Rutas Protegidas
+
+### Scripts SQL Archivados (`supabase/sql/`)
+- **[`supabase/sql/05_nacionalidad_perfiles.sql`](../supabase/sql/05_nacionalidad_perfiles.sql)**: agrega `nacionalidad text` a `public.perfiles` y actualiza `public.handle_new_user()` preservando `contrasena` (`03_columna_contrasena.sql`).
+- **[`supabase/sql/06_rpc_login_publico.sql`](../supabase/sql/06_rpc_login_publico.sql)**: funciones RPC `SECURITY DEFINER` (`anon` y `authenticated`):
+  - `public.localizar_reserva(p_codigo, p_apellido)`: consulta segura por Código de Reserva + Apellido del titular (insensible a mayúsculas y tildes).
+  - `public.verificar_correo_registrado(p_email)`: verifica si un correo corresponde a un perfil activo antes de enviar el OTP de recuperación.
+- **[`supabase/sql/07_perfiles_staff_prueba.sql`](../supabase/sql/07_perfiles_staff_prueba.sql)**: script para configurar los 2 perfiles de prueba del staff tras crearlos en *Authentication → Users → Add user*:
+  - **Administrador**: `admin@hotelmortadela.com` / `Admin123!` (`Elena Vance`, rol `administrador`)
+  - **Operador**: `operador@hotelmortadela.com` / `Operador123!` (`Lucía Fernández`, rol `operador`)
+
+### Capa de Autenticación, Nacionalidad y Rutas Protegidas
+- **[`frontend/src/constants/nationalities.js`](../frontend/src/constants/nationalities.js)** y **[`frontend/src/components/NationalitySelect.jsx`](../frontend/src/components/NationalitySelect.jsx)**: selector buscable reutilizable con **30 países frecuentes** (incluyendo Argentina) + opción aparte **"Otro"** que despliega un campo opcional (guardando `"Otro"` si queda vacío).
+- **[`frontend/src/services/authService.js`](../frontend/src/services/authService.js)**: autenticación (`loginWithPassword`, `registerUsuario`, `logoutSession`), traductor completo al español (`translateAuthError`), consulta rápida `localizarReservaPublica`, y recuperación por OTP en 3 pasos (`solicitarOtpRecuperacion` → `verificarOtpRecuperacion` → `actualizarContrasenaRecuperada` sincronizando `perfiles.contrasena`).
+- **[`frontend/src/context/AuthContext.jsx`](../frontend/src/context/AuthContext.jsx)**, **[`frontend/src/context/useAuth.js`](../frontend/src/context/useAuth.js)** y **[`frontend/src/components/ProtectedRoute.jsx`](../frontend/src/components/ProtectedRoute.jsx)**: estado global de sesión JWT (sin cookies), soporte `isRecoveryFlow` y protección de rutas por rol (`usuario`, `operador`, `administrador`).
+- **[`frontend/src/pages/Login.jsx`](../frontend/src/pages/Login.jsx)**:
+  - Formularios controlados con `noValidate`, `key` única por modo y `changeViewMode()` que limpia todos los campos y errores al alternar entre *Ingreso*, *Código de Reserva*, *Registro* y *Recuperar contraseña*.
+  - Validaciones inline 100% en español acordes al diseño *Haute Hospitality*.
+  - Modal de **Resumen de Estadía** por Código de Reserva + Apellido destacando **Piso** y **Número de Habitación**.
+  - Flujo guiado de **Recuperar contraseña** en 3 pasos con código OTP de 6 dígitos, cronómetro de **5 minutos (`05:00`)** y botón *Reenviar código* habilitado a los **60 segundos**.
+  - Eliminados los botones provisionales de acceso rápido.
+- **[`frontend/src/main.jsx`](../frontend/src/main.jsx)**, **[`frontend/src/App.jsx`](../frontend/src/App.jsx)**, **[`frontend/src/components/Header.jsx`](../frontend/src/components/Header.jsx)**, **[`frontend/src/layouts/UserLayout.jsx`](../frontend/src/layouts/UserLayout.jsx)**, **[`frontend/src/layouts/OperatorLayout.jsx`](../frontend/src/layouts/OperatorLayout.jsx)** y **[`frontend/src/layouts/AdminLayout.jsx`](../frontend/src/layouts/AdminLayout.jsx)**: conectado `AuthProvider`, rutas protegidas por rol, botón dinámico `MI PORTAL` / `INGRESAR`, nombre/rol reales del usuario autenticado y cierre de sesión real (`signOut`).

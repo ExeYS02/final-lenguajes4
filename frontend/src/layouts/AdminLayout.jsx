@@ -11,6 +11,8 @@ import {
   UserCircle,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { getRoleLabel } from '../services/authService';
 
 const ADMIN_NAV_ITEMS = [
   {
@@ -34,10 +36,27 @@ function AdminLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const { perfil, signOut } = useAuth();
 
-  const handleLogout = () => {
+  const displayName =
+    `${perfil?.nombre || ''} ${perfil?.apellido || ''}`.trim() ||
+    perfil?.email ||
+    'Administrador';
+  const roleLabel = getRoleLabel(perfil?.rol);
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'AD';
+
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    navigate('/login');
+    try {
+      await signOut();
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   return (
@@ -90,10 +109,10 @@ function AdminLayout() {
             </div>
             <div className="hidden sm:flex flex-col text-left">
               <span className="text-sm font-semibold text-on-surface leading-tight">
-                Elena Vance
+                {displayName}
               </span>
               <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-secondary">
-                Administrador
+                {roleLabel}
               </span>
             </div>
           </div>
@@ -210,7 +229,7 @@ function AdminLayout() {
               }`}
             >
               <div className="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center text-xs font-semibold shrink-0">
-                EV
+                {initials}
               </div>
               <div
                 className={`overflow-hidden ${
@@ -218,10 +237,10 @@ function AdminLayout() {
                 }`}
               >
                 <p className="text-xs font-semibold text-on-surface leading-tight truncate">
-                  Elena Vance
+                  {displayName}
                 </p>
                 <p className="text-[11px] text-on-surface-variant truncate">
-                  Administrador
+                  {roleLabel}
                 </p>
               </div>
             </div>
