@@ -47,7 +47,7 @@ const HERO_SLIDES = [
       'Descubra una experiencia de descanso absoluto, arquitectura serena y hospitalidad de distinción internacional.',
     ctaLabel: 'EXPLORAR SUITES',
     ctaHref: '#habitaciones',
-    image: '/images/hero-1.jpg',
+    image: '/images/hero-1.jpeg',
     alt: 'Fachada y Piscina Hotel Mortadela',
   },
   {
@@ -58,7 +58,7 @@ const HERO_SLIDES = [
       'Espacios diseñados al mínimo detalle con materiales nobles, lencería de algodón egipcio y vistas memorables.',
     ctaLabel: 'VER DETALLES',
     ctaHref: '#habitaciones',
-    image: '/images/hero-2.jpg',
+    image: '/images/hero-2.jpeg',
     alt: 'Suite Presidencial con Vista Panorámica',
   },
   {
@@ -69,7 +69,7 @@ const HERO_SLIDES = [
       'Un viaje culinario que armoniza ingredientes locales selectos con técnicas culinarias de vanguardia.',
     ctaLabel: 'RESERVAR MESA',
     ctaHref: '#servicios',
-    image: '/images/hero-3.jpg',
+    image: '/images/hero-3.jpeg',
     alt: 'Restaurante Gourmet y Coctelería de Autor',
   },
 ];
