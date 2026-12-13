@@ -124,3 +124,61 @@ export async function responderConsulta({ consultaId, mensaje }) {
 
   return inserted;
 }
+
+/**
+ * Registra una consulta desde la pantalla pública Home en public.consultas
+ * e intenta notificar vía Edge Function enviar-consulta (Resend) si está desplegada.
+ */
+export async function enviarConsultaPublica({
+  nombre,
+  apellido,
+  email,
+  asunto,
+  mensaje,
+}) {
+  const fullName = `${(nombre ?? '').trim()} ${(apellido ?? '').trim()}`.trim();
+  const cleanEmail = (email ?? '').trim();
+  const cleanAsunto = (asunto ?? '').trim();
+  const cleanMensaje = (mensaje ?? '').trim();
+
+  if (!fullName || !cleanEmail || !cleanAsunto || !cleanMensaje) {
+    throw new Error('Complete todos los campos antes de enviar la consulta.');
+  }
+
+  const { error: insertError } = await supabase.from('consultas').insert({
+    nombre: fullName,
+    email: cleanEmail,
+    asunto: cleanAsunto,
+    mensaje: cleanMensaje,
+    estado: 'pendiente',
+  });
+
+  if (insertError) {
+    throw new Error(
+      insertError.message || 'No se pudo registrar su consulta en el sistema.'
+    );
+  }
+
+  // Notificación opcional vía Edge Function + Resend (no bloquea el guardado en Supabase)
+  let emailNotificado = false;
+  try {
+    const { data, error: fnError } = await supabase.functions.invoke(
+      'enviar-consulta',
+      {
+        body: {
+          nombre: fullName,
+          email: cleanEmail,
+          asunto: cleanAsunto,
+          mensaje: cleanMensaje,
+        },
+      }
+    );
+    if (!fnError && data?.ok) {
+      emailNotificado = true;
+    }
+  } catch {
+    // Si la Edge Function aún no está desplegada, la consulta ya quedó guardada en Supabase
+  }
+
+  return { ok: true, emailNotificado };
+}

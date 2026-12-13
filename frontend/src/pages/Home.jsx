@@ -1,28 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowRight,
-  Calendar,
-  CalendarCheck,
+  BedDouble,
   Car,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Gem,
-  Hotel,
   Landmark,
-  Map,
   MapPin,
   PlaneTakeoff,
   Search,
   Send,
   Sparkles,
-  Users,
   Utensils,
   Waves,
   Wifi,
   Wine,
+  X,
 } from 'lucide-react';
+import DatePickerInput from '../components/DatePickerInput';
+import HotelLocationMap from '../components/HotelLocationMap';
 import SafeImage from '../components/SafeImage';
-import { ROOM_CATEGORIES } from '../constants/roomsCatalog';
+import { formatARS, ROOM_CATEGORIES } from '../constants/roomsCatalog';
+import { enviarConsultaPublica } from '../services/consultasService';
+import {
+  consultarDisponibilidadPorTipo,
+  fetchTarifasBasePorTipo,
+} from '../services/disponibilidadService';
 
 const ROOM_PERK_ICONS = {
   'suite-presidencial': Gem,
@@ -46,7 +53,7 @@ const HERO_SLIDES = [
   {
     id: 'slide-2',
     eyebrow: 'Confort Sin Precedentes',
-    title: 'Suite Penthouse & Balcones Privados',
+    title: 'Suite Presidencial & Balcones Privados',
     description:
       'Espacios diseñados al mínimo detalle con materiales nobles, lencería de algodón egipcio y vistas memorables.',
     ctaLabel: 'VER DETALLES',
@@ -94,8 +101,69 @@ const SERVICES = [
   },
 ];
 
+function getISODateOffset(daysOffset = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + daysOffset);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysToISO(isoDate, days) {
+  const [y, m, d] = String(isoDate).split('-').map(Number);
+  if (!y || !m || !d) return getISODateOffset(days);
+  const date = new Date(y, m - 1, d);
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function calculateNights(startISO, endISO) {
+  if (!startISO || !endISO) return 0;
+  const start = new Date(`${startISO}T00:00:00`);
+  const end = new Date(`${endISO}T00:00:00`);
+  const diff = Math.round((end - start) / 86400000);
+  return diff > 0 ? diff : 0;
+}
+
+function formatReadableDate(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = String(iso).split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 function Home() {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [tarifasDB, setTarifasDB] = useState({});
+
+  // Estado del mini formulario de disponibilidad
+  const todayISO = useMemo(() => getISODateOffset(0), []);
+  const [checkIn, setCheckIn] = useState(() => getISODateOffset(0));
+  const [checkOut, setCheckOut] = useState(() => getISODateOffset(2));
+  const [selectedRoomTipo, setSelectedRoomTipo] = useState(
+    ROOM_CATEGORIES[0].dbTipo
+  );
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [availabilityModal, setAvailabilityModal] = useState(null);
+
+  // Estado del formulario de Consultas & Asistencia
+  const [consultaForm, setConsultaForm] = useState({
+    nombre: '',
+    apellido: '',
+    email: '',
+    asunto: '',
+    mensaje: '',
+  });
+  const [sendingConsulta, setSendingConsulta] = useState(false);
+  const [consultaFeedback, setConsultaFeedback] = useState(null);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -103,6 +171,36 @@ function Home() {
     }, 6000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTarifasBasePorTipo()
+      .then((data) => {
+        if (!cancelled) setTarifasDB(data);
+      })
+      .catch(() => {
+        // Si falla la consulta inicial, se muestran las tarifas base en ARS del catálogo
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!availabilityModal) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setAvailabilityModal(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [availabilityModal]);
+
+  const handleCheckInChange = (newCheckIn) => {
+    setCheckIn(newCheckIn);
+    if (!checkOut || checkOut <= newCheckIn) {
+      setCheckOut(addDaysToISO(newCheckIn, 1));
+    }
+  };
 
   const handlePrevSlide = () => {
     setCurrentSlide(
@@ -114,53 +212,153 @@ function Home() {
     setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
   };
 
+  const handleCheckAvailability = async (e) => {
+    e.preventDefault();
+    const roomMeta =
+      ROOM_CATEGORIES.find((r) => r.dbTipo === selectedRoomTipo) ||
+      ROOM_CATEGORIES[0];
+
+    if (!checkIn || !checkOut || checkOut <= checkIn) {
+      setAvailabilityModal({
+        status: 'error',
+        roomName: roomMeta.name,
+        message: 'La fecha de salida debe ser posterior a la fecha de llegada.',
+      });
+      return;
+    }
+
+    setCheckingAvailability(true);
+    try {
+      const result = await consultarDisponibilidadPorTipo({
+        tipo: roomMeta.dbTipo,
+        fechaIngreso: checkIn,
+        fechaEgreso: checkOut,
+      });
+
+      const nights = calculateNights(checkIn, checkOut);
+      setAvailabilityModal({
+        status: result.disponible ? 'available' : 'unavailable',
+        roomName: roomMeta.name,
+        checkIn,
+        checkOut,
+        nights,
+        cantidadDisponible: result.cantidadDisponible,
+        precioNoche: result.precioMinimo ?? roomMeta.defaultPriceARS,
+      });
+    } catch (err) {
+      setAvailabilityModal({
+        status: 'error',
+        roomName: roomMeta.name,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo consultar la disponibilidad en este momento.',
+      });
+    } finally {
+      setCheckingAvailability(false);
+    }
+  };
+
+  const handleSelectRoomToConsult = (dbTipo) => {
+    setSelectedRoomTipo(dbTipo);
+    const el = document.getElementById('reservar');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handleConsultaChange = (field, value) => {
+    setConsultaForm((prev) => ({ ...prev, [field]: value }));
+    if (consultaFeedback) setConsultaFeedback(null);
+  };
+
+  const handleSubmitConsulta = async (e) => {
+    e.preventDefault();
+    setSendingConsulta(true);
+    setConsultaFeedback(null);
+
+    try {
+      await enviarConsultaPublica(consultaForm);
+      setConsultaFeedback({
+        type: 'success',
+        message:
+          '¡Gracias por escribirnos! Su consulta fue registrada correctamente y nuestro equipo le responderá a la brevedad.',
+      });
+      setConsultaForm({
+        nombre: '',
+        apellido: '',
+        email: '',
+        asunto: '',
+        mensaje: '',
+      });
+    } catch (err) {
+      setConsultaFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo enviar su consulta. Intente nuevamente.',
+      });
+    } finally {
+      setSendingConsulta(false);
+    }
+  };
+
+  const minCheckOutISO = useMemo(
+    () => (checkIn ? addDaysToISO(checkIn, 1) : getISODateOffset(1)),
+    [checkIn]
+  );
+
   return (
     <>
-      {/* Hero Carousel + Motor de Reservas */}
+      {/* Hero Carousel + Motor de Consulta de Disponibilidad */}
       <section
         id="inicio"
-        className="relative w-full h-[82vh] min-h-[580px] max-h-[820px] bg-stone-900 overflow-hidden scroll-mt-28"
+        className="relative w-full h-[82vh] min-h-[600px] max-h-[820px] bg-stone-900 scroll-mt-28"
       >
-        {HERO_SLIDES.map((slide, idx) => {
-          const isActive = idx === currentSlide;
-          const HeadingTag = idx === 0 ? 'h1' : 'h2';
-          return (
-            <div
-              key={slide.id}
-              className={`carousel-slide absolute inset-0 w-full h-full ${
-                isActive ? 'active' : 'inactive'
-              }`}
-              aria-hidden={!isActive}
-            >
-              <SafeImage
-                src={slide.image}
-                alt={slide.alt}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-brand-charcoal via-brand-charcoal/45 to-black/20" />
-              <div className="absolute inset-0 flex items-center justify-center text-center p-6">
-                <div className="max-w-3xl -translate-y-8">
-                  <p className="text-brand-gold tracking-[0.35em] text-xs uppercase font-semibold mb-3">
-                    {slide.eyebrow}
-                  </p>
-                  <HeadingTag className="font-serif text-4xl sm:text-5xl md:text-7xl font-normal text-white leading-tight mb-4">
-                    {slide.title}
-                  </HeadingTag>
-                  <p className="text-stone-200 font-light text-sm sm:text-base md:text-lg max-w-xl mx-auto mb-8">
-                    {slide.description}
-                  </p>
-                  <a
-                    href={slide.ctaHref}
-                    className="inline-flex items-center gap-2 text-xs tracking-[0.2em] uppercase font-semibold text-white border-b-2 border-brand-gold pb-1 hover:text-brand-gold transition"
-                  >
-                    <span>{slide.ctaLabel}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
+        {/* Contenedor de diapositivas con overflow-hidden para no recortar el popover del calendario */}
+        <div className="absolute inset-0 overflow-hidden">
+          {HERO_SLIDES.map((slide, idx) => {
+            const isActive = idx === currentSlide;
+            const HeadingTag = idx === 0 ? 'h1' : 'h2';
+            return (
+              <div
+                key={slide.id}
+                className={`carousel-slide absolute inset-0 w-full h-full ${
+                  isActive ? 'active' : 'inactive'
+                }`}
+                aria-hidden={!isActive}
+              >
+                <SafeImage
+                  src={slide.image}
+                  alt={slide.alt}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-brand-charcoal via-brand-charcoal/45 to-black/20" />
+                <div className="absolute inset-0 flex items-center justify-center text-center p-6">
+                  <div className="max-w-3xl -translate-y-8">
+                    <p className="text-brand-gold tracking-[0.35em] text-xs uppercase font-semibold mb-3">
+                      {slide.eyebrow}
+                    </p>
+                    <HeadingTag className="font-serif text-4xl sm:text-5xl md:text-7xl font-normal text-white leading-tight mb-4">
+                      {slide.title}
+                    </HeadingTag>
+                    <p className="text-stone-200 font-light text-sm sm:text-base md:text-lg max-w-xl mx-auto mb-8">
+                      {slide.description}
+                    </p>
+                    <a
+                      href={slide.ctaHref}
+                      className="inline-flex items-center gap-2 text-xs tracking-[0.2em] uppercase font-semibold text-white border-b-2 border-brand-gold pb-1 hover:text-brand-gold transition"
+                    >
+                      <span>{slide.ctaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
 
         {/* Controles Prev / Next */}
         <button
@@ -197,78 +395,63 @@ function Home() {
           ))}
         </div>
 
-        {/* Barra flotante de consulta de reservas (solo diseño) */}
+        {/* Barra flotante de consulta de disponibilidad */}
         <div
           id="reservar"
           className="absolute bottom-4 left-1/2 -translate-x-1/2 w-11/12 max-w-5xl z-30 scroll-mt-32"
         >
           <div className="bg-white/95 backdrop-blur-md p-4 md:p-5 rounded-2xl shadow-2xl border border-stone-200">
             <form
-              onSubmit={(e) => e.preventDefault()}
+              onSubmit={handleCheckAvailability}
               className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center"
             >
               <div className="border-b md:border-b-0 md:border-r border-stone-200 pb-2 md:pb-0 md:pr-4">
-                <label
-                  htmlFor="booking-checkin"
-                  className="block text-[10px] uppercase font-bold tracking-wider text-brand-muted"
-                >
-                  Llegada (Check-in)
-                </label>
-                <div className="flex items-center gap-2 mt-1">
-                  <Calendar
-                    className="w-4 h-4 text-brand-gold shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="booking-checkin"
-                    type="date"
-                    defaultValue="2026-04-10"
-                    className="w-full text-xs font-semibold text-brand-charcoal border-none p-0 focus:outline-none bg-transparent cursor-pointer"
-                  />
-                </div>
+                <DatePickerInput
+                  id="booking-checkin"
+                  label="Llegada (Check-in)"
+                  value={checkIn}
+                  onChange={handleCheckInChange}
+                  minDate={todayISO}
+                  iconType="calendar"
+                  popoverDirection="up"
+                />
+              </div>
+
+              <div className="border-b md:border-b-0 md:border-r border-stone-200 pb-2 md:pb-0 md:pr-4">
+                <DatePickerInput
+                  id="booking-checkout"
+                  label="Salida (Check-out)"
+                  value={checkOut}
+                  onChange={setCheckOut}
+                  minDate={minCheckOutISO}
+                  iconType="checkout"
+                  popoverDirection="up"
+                />
               </div>
 
               <div className="border-b md:border-b-0 md:border-r border-stone-200 pb-2 md:pb-0 md:pr-4">
                 <label
-                  htmlFor="booking-checkout"
+                  htmlFor="booking-room-type"
                   className="block text-[10px] uppercase font-bold tracking-wider text-brand-muted"
                 >
-                  Salida (Check-out)
+                  Tipo de habitación
                 </label>
                 <div className="flex items-center gap-2 mt-1">
-                  <CalendarCheck
-                    className="w-4 h-4 text-brand-gold shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="booking-checkout"
-                    type="date"
-                    defaultValue="2026-04-14"
-                    className="w-full text-xs font-semibold text-brand-charcoal border-none p-0 focus:outline-none bg-transparent cursor-pointer"
-                  />
-                </div>
-              </div>
-
-              <div className="border-b md:border-b-0 md:border-r border-stone-200 pb-2 md:pb-0 md:pr-4">
-                <label
-                  htmlFor="booking-guests"
-                  className="block text-[10px] uppercase font-bold tracking-wider text-brand-muted"
-                >
-                  Huéspedes
-                </label>
-                <div className="flex items-center gap-2 mt-1">
-                  <Users
+                  <BedDouble
                     className="w-4 h-4 text-brand-gold shrink-0"
                     aria-hidden="true"
                   />
                   <select
-                    id="booking-guests"
+                    id="booking-room-type"
+                    value={selectedRoomTipo}
+                    onChange={(e) => setSelectedRoomTipo(e.target.value)}
                     className="w-full text-xs font-semibold text-brand-charcoal border-none p-0 focus:outline-none bg-transparent cursor-pointer"
                   >
-                    <option>2 Adultos • 1 Habitación</option>
-                    <option>1 Adulto • 1 Habitación</option>
-                    <option>2 Adultos + 1 Niño</option>
-                    <option>Suite Familiar (4 Personas)</option>
+                    {ROOM_CATEGORIES.map((room) => (
+                      <option key={room.id} value={room.dbTipo}>
+                        {room.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -276,10 +459,13 @@ function Home() {
               <div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 px-6 rounded-xl bg-brand-charcoal hover:bg-brand-gold text-white font-semibold text-xs tracking-widest uppercase transition-all duration-300 shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={checkingAvailability}
+                  className="w-full py-3.5 px-6 rounded-xl bg-brand-charcoal hover:bg-brand-gold text-white font-semibold text-xs tracking-widest uppercase transition-all duration-300 shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>CONSULTAR</span>
+                  <span>
+                    {checkingAvailability ? 'CONSULTANDO...' : 'CONSULTAR'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -302,34 +488,40 @@ function Home() {
           <div className="w-12 h-0.5 bg-brand-gold mx-auto mt-4 mb-4" />
           <p className="text-brand-muted text-sm leading-relaxed">
             Cada espacio ha sido concebido para propiciar una atmósfera de
-            sosiego, con materiales orgánicos y vistas exclusivas.
+            sosiego, con materiales orgánicos y vistas exclusivas. Tarifas
+            expresadas en pesos argentinos (ARS).
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {ROOM_CATEGORIES.map((room) => {
             const PerkIcon = ROOM_PERK_ICONS[room.id] || Wifi;
+            const dbInfo = tarifasDB[room.dbTipo.toLowerCase()];
+            const priceARS = dbInfo?.precioMinimo ?? room.defaultPriceARS;
             const specs = [room.area, room.bedLabel, room.capacityLabel];
             return (
               <article
                 key={room.id}
                 className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-stone-100 flex flex-col group"
               >
-                <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
+                <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
                   <SafeImage
                     src={room.image}
                     alt={room.alt}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                   <span className="absolute top-3 right-3 bg-brand-charcoal/85 text-white text-[10px] tracking-wider uppercase px-2.5 py-1 rounded-full backdrop-blur-sm">
-                    {room.priceShort}
+                    Desde {formatARS(priceARS)} / noche
                   </span>
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5 text-stone-400 text-[11px] mb-2">
                       {specs.map((spec, index) => (
-                        <span key={spec} className="inline-flex items-center gap-1.5">
+                        <span
+                          key={spec}
+                          className="inline-flex items-center gap-1.5"
+                        >
                           {index > 0 && <span>•</span>}
                           <span>{spec}</span>
                         </span>
@@ -351,13 +543,17 @@ function Home() {
                       />
                       <span>{room.perk}</span>
                     </span>
-                    <a
-                      href="#reservar"
-                      className="text-xs font-semibold tracking-wider text-brand-charcoal uppercase hover:text-brand-gold inline-flex items-center gap-1 transition-colors shrink-0"
+                    <button
+                      type="button"
+                      onClick={() => handleSelectRoomToConsult(room.dbTipo)}
+                      className="text-xs font-semibold tracking-wider text-brand-charcoal uppercase hover:text-brand-gold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                     >
-                      <span>Reservar</span>
-                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </a>
+                      <span>Consultar</span>
+                      <ChevronRight
+                        className="w-3.5 h-3.5"
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
                 </div>
               </article>
@@ -408,7 +604,7 @@ function Home() {
         </div>
       </section>
 
-      {/* Sección Ubicación */}
+      {/* Sección Ubicación (Mapa Interactivo Leaflet) */}
       <section
         id="ubicacion"
         className="py-24 max-w-7xl mx-auto px-6 lg:px-10 scroll-mt-28"
@@ -422,70 +618,39 @@ function Home() {
               Una Ubicación Inmejorable
             </h2>
             <p className="text-stone-600 text-sm leading-relaxed mb-6">
-              Situado en el corazón del distrito histórico y cultural más
-              distinguido, Hotel Mortadela combina el acceso inmediato a las
-              principales galerías de arte, alta costura y bodegas emblemáticas
-              con el sosiego de un entorno residencial protegido.
+              Situado sobre la emblemática Avenida Corrientes, en el corazón
+              cultural y financiero de Buenos Aires, Hotel Mortadela ofrece
+              acceso inmediato a los principales teatros, galerías históricas y
+              restaurantes icónicos de la ciudad.
             </p>
-            <ul className="space-y-4 mb-8 text-xs text-stone-700">
-              <li className="flex items-center gap-3">
-                <MapPin className="w-4 h-4 text-brand-gold shrink-0" />
+            <ul className="space-y-4 text-xs text-stone-700">
+              <li className="flex items-start gap-3">
+                <MapPin className="w-4 h-4 text-brand-gold shrink-0 mt-0.5" />
                 <span>
-                  <strong>Dirección:</strong> Av. de los Ciruelos 1450, Barrio
-                  Residencial Antiguo
+                  <strong>Dirección:</strong> Av. Corrientes entre Maipú y
+                  Esmeralda, Ciudad Autónoma de Buenos Aires
                 </span>
               </li>
-              <li className="flex items-center gap-3">
-                <PlaneTakeoff className="w-4 h-4 text-brand-gold shrink-0" />
+              <li className="flex items-start gap-3">
+                <Landmark className="w-4 h-4 text-brand-gold shrink-0 mt-0.5" />
                 <span>
-                  <strong>Aeropuerto Internacional:</strong> A solo 25 minutos
-                  en transfer directo
+                  <strong>Puntos de Interés:</strong> Alta proximidad al{' '}
+                  <strong>Obelisco</strong> (a solo 4 cuadras), una de las
+                  edificaciones más importantes y populares de Argentina, junto
+                  al Teatro Colón y la peatonal Florida.
                 </span>
               </li>
-              <li className="flex items-center gap-3">
-                <Landmark className="w-4 h-4 text-brand-gold shrink-0" />
+              <li className="flex items-start gap-3">
+                <PlaneTakeoff className="w-4 h-4 text-brand-gold shrink-0 mt-0.5" />
                 <span>
-                  <strong>Puntos de Interés:</strong> A pasos de museos, teatros
-                  y parques centenarios
+                  <strong>Aeropuertos:</strong> A 15 minutos de Aeroparque Jorge
+                  Newbery y 35 minutos de Ezeiza en transfer directo
                 </span>
               </li>
             </ul>
-            <a
-              href="https://maps.google.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-stone-100 hover:bg-stone-200 text-brand-charcoal font-semibold text-xs uppercase tracking-wider transition"
-            >
-              <Map className="w-4 h-4" aria-hidden="true" />
-              <span>Abrir en Google Maps</span>
-            </a>
           </div>
 
-          <div className="relative rounded-2xl overflow-hidden shadow-lg border border-stone-200 h-[380px]">
-            <SafeImage
-              src="/images/location-map.jpg"
-              alt="Mapa de Ubicación Hotel Mortadela"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur-sm p-4 rounded-xl shadow-md border border-stone-200 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-brand-charcoal text-brand-gold flex items-center justify-center shrink-0">
-                  <Hotel className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-brand-charcoal">
-                    Hotel Mortadela Central
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    Valet parking privado disponible 24 hs
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded shrink-0">
-                Abierto Hoy
-              </span>
-            </div>
-          </div>
+          <HotelLocationMap />
         </div>
       </section>
 
@@ -510,10 +675,7 @@ function Home() {
           </div>
 
           <div className="bg-white rounded-2xl p-8 md:p-10 shadow-lg border border-stone-200/80">
-            <form
-              className="space-y-6"
-              onSubmit={(e) => e.preventDefault()}
-            >
+            <form className="space-y-6" onSubmit={handleSubmitConsulta}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                   <label
@@ -526,6 +688,10 @@ function Home() {
                     id="consulta-nombre"
                     name="nombre"
                     type="text"
+                    value={consultaForm.nombre}
+                    onChange={(e) =>
+                      handleConsultaChange('nombre', e.target.value)
+                    }
                     placeholder="Ingrese su nombre"
                     required
                     className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
@@ -543,6 +709,10 @@ function Home() {
                     id="consulta-apellido"
                     name="apellido"
                     type="text"
+                    value={consultaForm.apellido}
+                    onChange={(e) =>
+                      handleConsultaChange('apellido', e.target.value)
+                    }
                     placeholder="Ingrese su apellido"
                     required
                     className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
@@ -561,6 +731,10 @@ function Home() {
                   id="consulta-email"
                   name="email"
                   type="email"
+                  value={consultaForm.email}
+                  onChange={(e) =>
+                    handleConsultaChange('email', e.target.value)
+                  }
                   placeholder="ejemplo@correo.com"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
@@ -578,6 +752,10 @@ function Home() {
                   id="consulta-asunto"
                   name="asunto"
                   type="text"
+                  value={consultaForm.asunto}
+                  onChange={(e) =>
+                    handleConsultaChange('asunto', e.target.value)
+                  }
                   placeholder="Ej. Consulta de disponibilidad, traslado o solicitud especial"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
@@ -595,18 +773,41 @@ function Home() {
                   id="consulta-mensaje"
                   name="mensaje"
                   rows={5}
+                  value={consultaForm.mensaje}
+                  onChange={(e) =>
+                    handleConsultaChange('mensaje', e.target.value)
+                  }
                   placeholder="Escriba aquí los detalles de su consulta, fechas estimadas o solicitudes especiales..."
                   required
                   className="w-full px-4 py-3 rounded-xl border border-stone-200 text-sm text-brand-charcoal focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold bg-stone-50 transition"
                 />
               </div>
 
+              {consultaFeedback && (
+                <div
+                  role="status"
+                  className={`p-4 rounded-xl text-xs sm:text-sm flex items-center gap-3 ${
+                    consultaFeedback.type === 'success'
+                      ? 'bg-secondary-fixed/60 text-on-secondary-fixed border border-brand-gold/40'
+                      : 'bg-error-container/70 text-on-error-container border border-error/30'
+                  }`}
+                >
+                  {consultaFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 shrink-0" />
+                  )}
+                  <span>{consultaFeedback.message}</span>
+                </div>
+              )}
+
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-brand-charcoal hover:bg-brand-gold text-white font-semibold text-xs tracking-widest uppercase transition-all duration-300 shadow-md hover:shadow-lg active:scale-95 cursor-pointer"
+                  disabled={sendingConsulta}
+                  className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-brand-charcoal hover:bg-brand-gold text-white font-semibold text-xs tracking-widest uppercase transition-all duration-300 shadow-md hover:shadow-lg active:scale-95 cursor-pointer disabled:opacity-60"
                 >
-                  <span>Enviar</span>
+                  <span>{sendingConsulta ? 'Enviando...' : 'Enviar'}</span>
                   <Send className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
@@ -614,6 +815,162 @@ function Home() {
           </div>
         </div>
       </section>
+
+      {/* Modal de Resultado de Disponibilidad */}
+      {availabilityModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="availability-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAvailabilityModal(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-charcoal/55 backdrop-blur-sm p-4"
+        >
+          <div className="bg-surface-container-lowest rounded-2xl w-full max-w-lg p-6 md:p-8 border border-brand-sand shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-secondary">
+                  {availabilityModal.status === 'available'
+                    ? '¡ENHORABUENA!'
+                    : availabilityModal.status === 'unavailable'
+                      ? 'SIN DISPONIBILIDAD'
+                      : 'CONSULTA DE DISPONIBILIDAD'}
+                </p>
+                <h2
+                  id="availability-modal-title"
+                  className="font-serif text-3xl text-brand-charcoal mt-1"
+                >
+                  {availabilityModal.status === 'available'
+                    ? `${availabilityModal.roomName} disponible`
+                    : availabilityModal.status === 'unavailable'
+                      ? 'Sin unidades libres en esas fechas'
+                      : 'No se pudo completar la consulta'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAvailabilityModal(null)}
+                aria-label="Cerrar modal"
+                className="p-2 rounded-full text-on-surface-variant hover:bg-surface-container-low transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {availabilityModal.status === 'available' && (
+              <>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  ¡Enhorabuena! Contamos con disponibilidad en{' '}
+                  <strong className="text-brand-charcoal">
+                    {availabilityModal.roomName}
+                  </strong>{' '}
+                  para el período seleccionado. Inicie sesión o regístrese para
+                  continuar con su reserva formal.
+                </p>
+
+                <div className="rounded-xl bg-surface-container-low border border-brand-sand/60 p-4 space-y-2 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-on-surface-variant">Estadía</span>
+                    <span className="font-semibold text-brand-charcoal">
+                      {formatReadableDate(availabilityModal.checkIn)} —{' '}
+                      {formatReadableDate(availabilityModal.checkOut)} (
+                      {availabilityModal.nights}{' '}
+                      {availabilityModal.nights === 1 ? 'noche' : 'noches'})
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-on-surface-variant">
+                      Tarifa desde
+                    </span>
+                    <span className="font-semibold text-secondary">
+                      {formatARS(availabilityModal.precioNoche)} / noche
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2 pt-2 border-t border-brand-sand/50">
+                    <span className="text-on-surface-variant">
+                      Total estimado ({availabilityModal.nights}{' '}
+                      {availabilityModal.nights === 1 ? 'noche' : 'noches'})
+                    </span>
+                    <span className="font-semibold text-brand-charcoal">
+                      {formatARS(
+                        availabilityModal.precioNoche *
+                          availabilityModal.nights
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityModal(null)}
+                    className="px-5 py-2.5 rounded-full border border-outline-variant text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                  >
+                    Seguir explorando
+                  </button>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-brand-charcoal hover:bg-brand-gold text-white text-xs uppercase tracking-[0.14em] font-semibold transition-colors"
+                  >
+                    <span>Ingresar para reservar</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </>
+            )}
+
+            {availabilityModal.status === 'unavailable' && (
+              <>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  Actualmente no tenemos habitaciones disponibles en la
+                  categoría{' '}
+                  <strong className="text-brand-charcoal">
+                    {availabilityModal.roomName}
+                  </strong>{' '}
+                  del{' '}
+                  <strong className="text-brand-charcoal">
+                    {formatReadableDate(availabilityModal.checkIn)}
+                  </strong>{' '}
+                  al{' '}
+                  <strong className="text-brand-charcoal">
+                    {formatReadableDate(availabilityModal.checkOut)}
+                  </strong>
+                  . Le invitamos a probar otro rango de fechas o consultar otra
+                  categoría.
+                </p>
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityModal(null)}
+                    className="px-6 py-2.5 rounded-full bg-brand-charcoal hover:bg-brand-gold text-white text-xs uppercase tracking-[0.14em] font-semibold transition-colors cursor-pointer"
+                  >
+                    Probar otras fechas
+                  </button>
+                </div>
+              </>
+            )}
+
+            {availabilityModal.status === 'error' && (
+              <>
+                <div className="p-4 rounded-xl bg-error-container/60 text-on-error-container text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{availabilityModal.message}</span>
+                </div>
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityModal(null)}
+                    className="px-6 py-2.5 rounded-full bg-brand-charcoal text-white text-xs font-medium cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

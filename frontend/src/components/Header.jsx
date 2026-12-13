@@ -3,11 +3,20 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   Clock,
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSun,
   Menu,
   Sun,
   User,
   X,
 } from 'lucide-react';
+import {
+  fetchClimaBuenosAires,
+  fetchCotizacionesARS,
+} from '../services/externalApisService';
 
 const NAV_ITEMS = [
   { label: 'INICIO', hash: '#inicio' },
@@ -17,28 +26,100 @@ const NAV_ITEMS = [
   { label: 'CONSULTAS', hash: '#consultas' },
 ];
 
-function formatCurrentTime() {
-  const now = new Date();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes} hs`;
+const WEATHER_ICONS = {
+  sun: Sun,
+  'partly-cloudy': CloudSun,
+  cloudy: Cloud,
+  rain: CloudRain,
+  storm: CloudLightning,
+  fog: CloudFog,
+};
+
+const arsRateFormatter = new Intl.NumberFormat('es-AR', {
+  maximumFractionDigits: 0,
+});
+
+function formatBuenosAiresTime() {
+  try {
+    return `${new Intl.DateTimeFormat('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }).format(new Date())} hs`;
+  } catch {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes} hs`;
+  }
 }
 
 function Header() {
   const location = useLocation();
-  const [currentTime, setCurrentTime] = useState(formatCurrentTime);
+  const [currentTime, setCurrentTime] = useState(formatBuenosAiresTime);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [weather, setWeather] = useState({
+    ciudad: 'Buenos Aires (CABA)',
+    descripcion: 'Cargando...',
+    icon: 'sun',
+    temperatura: null,
+    sensacion: null,
+  });
+
+  const [rates, setRates] = useState({
+    USD: null,
+    EUR: null,
+    BRL: null,
+  });
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTime(formatCurrentTime());
+      setCurrentTime(formatBuenosAiresTime());
     }, 30000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchClimaBuenosAires()
+      .then((data) => {
+        if (!cancelled) setWeather(data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWeather({
+            ciudad: 'Buenos Aires (CABA)',
+            descripcion: 'Despejado',
+            icon: 'sun',
+            temperatura: 22,
+            sensacion: 23,
+          });
+        }
+      });
+
+    fetchCotizacionesARS()
+      .then((data) => {
+        if (!cancelled) setRates(data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRates({ USD: 1150, EUR: 1220, BRL: 205 });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const isHome = location.pathname === '/';
   const isLogin = location.pathname === '/login';
   const activeHash = isHome ? location.hash || '#inicio' : '';
+
+  const WeatherIcon = WEATHER_ICONS[weather.icon] || Sun;
 
   const handleSectionClick = (hash) => {
     setMobileMenuOpen(false);
@@ -160,18 +241,29 @@ function Header() {
         </nav>
       )}
 
-      {/* Barra Secundaria de Utilidades (Clima, Hora y Monedas) */}
+      {/* Barra Secundaria de Utilidades (Clima CABA, Hora y Monedas informativas en ARS) */}
       <div className="w-full bg-brand-dark text-stone-300 text-xs py-2 px-6 lg:px-10 border-t border-stone-800">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-y-2 text-[12px] font-normal tracking-wide">
-          {/* Bloque Clima y Hora */}
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Bloque Clima y Hora (Capital, Buenos Aires) */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <span className="flex items-center gap-1.5 text-brand-gold font-medium">
-              <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-              <span className="text-stone-200">Clima: Despejado</span>
+              <WeatherIcon
+                className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-stone-200">
+                {weather.ciudad} · Clima: {weather.descripcion}
+              </span>
             </span>
             <span className="text-stone-500">•</span>
             <span className="font-medium text-stone-200">
-              Temperatura: <strong className="font-bold text-white">24°C</strong> (Sensación 25°)
+              Temp:{' '}
+              <strong className="font-bold text-white">
+                {weather.temperatura !== null ? `${weather.temperatura}°C` : '—'}
+              </strong>
+              {weather.sensacion !== null && (
+                <span> (Sensación {weather.sensacion}°)</span>
+              )}
             </span>
             <span className="hidden sm:inline-block text-stone-500">|</span>
             <span className="hidden sm:flex items-center gap-1.5 text-stone-400">
@@ -180,24 +272,27 @@ function Header() {
             </span>
           </div>
 
-          {/* Bloque Cambio de Moneda */}
+          {/* Bloque Cambio de Moneda (Informativo en ARS) */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-stone-300">
             <span className="text-stone-400 font-light flex items-center gap-1.5">
               <ArrowLeftRight
                 className="w-3 h-3 text-brand-gold"
                 aria-hidden="true"
               />
-              Nuestro cambio de moneda:
+              Cambio informativo (ARS):
             </span>
             <div className="flex items-center gap-2 sm:gap-3 font-semibold text-stone-100">
               <span className="bg-stone-800/80 px-2 py-0.5 rounded border border-stone-700/60 text-[11px] whitespace-nowrap">
-                <strong className="text-brand-gold">1 USD</strong> = $1.150
+                <strong className="text-brand-gold">1 USD</strong> ={' '}
+                {rates.USD ? `$${arsRateFormatter.format(rates.USD)}` : '...'}
               </span>
               <span className="bg-stone-800/80 px-2 py-0.5 rounded border border-stone-700/60 text-[11px] whitespace-nowrap">
-                <strong className="text-brand-gold">1 EUR</strong> = $1.220
+                <strong className="text-brand-gold">1 EUR</strong> ={' '}
+                {rates.EUR ? `$${arsRateFormatter.format(rates.EUR)}` : '...'}
               </span>
               <span className="bg-stone-800/80 px-2 py-0.5 rounded border border-stone-700/60 text-[11px] whitespace-nowrap hidden md:inline">
-                <strong className="text-brand-gold">1 BRL</strong> = $205
+                <strong className="text-brand-gold">1 BRL</strong> ={' '}
+                {rates.BRL ? `$${arsRateFormatter.format(rates.BRL)}` : '...'}
               </span>
             </div>
           </div>

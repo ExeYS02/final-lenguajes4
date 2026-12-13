@@ -1,6 +1,19 @@
+const arsFormatter = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  maximumFractionDigits: 0,
+});
+
+export function formatARS(amount) {
+  const numeric = Number(amount);
+  if (!Number.isFinite(numeric)) return '—';
+  return `${arsFormatter.format(numeric)} ARS`;
+}
+
 export const ROOM_CATEGORIES = [
   {
     id: 'suite-presidencial',
+    dbTipo: 'Suite presidencial',
     name: 'Suite Presidencial',
     area: '120 m²',
     capacityLabel: 'Hasta 4 huéspedes',
@@ -15,14 +28,16 @@ export const ROOM_CATEGORIES = [
       'Jacuzzi',
       'Vista panorámica',
     ],
-    priceLabel: '$1,250 USD',
-    priceShort: 'Desde $1,250 / noche',
+    defaultPriceARS: 240000,
+    priceLabel: '$240.000 ARS',
+    priceShort: 'Desde $240.000 ARS / noche',
     perk: 'VIP Concierge',
     image: '/images/room-presidencial.jpg',
     alt: 'Suite Presidencial con salón privado y terraza panorámica',
   },
   {
     id: 'suite-deluxe',
+    dbTipo: 'Suite deluxe',
     name: 'Suite Deluxe',
     area: '65 m²',
     capacityLabel: 'Hasta 2 huéspedes',
@@ -31,14 +46,16 @@ export const ROOM_CATEGORIES = [
     description:
       'Amplitud y serenidad con sala de estar independiente, vestidor amplio y balcón privado ideal para disfrutar el atardecer.',
     amenities: ['Hasta 2 huéspedes', 'Cama King', 'Sala de estar', 'Balcón'],
-    priceLabel: '$680 USD',
-    priceShort: 'Desde $680 / noche',
+    defaultPriceARS: 120000,
+    priceLabel: '$120.000 ARS',
+    priceShort: 'Desde $120.000 ARS / noche',
     perk: 'Bar de cortesía',
     image: '/images/room-deluxe.jpg',
     alt: 'Suite Deluxe con sala de estar independiente y balcón privado',
   },
   {
     id: 'habitacion-superior',
+    dbTipo: 'Habitación superior',
     name: 'Habitación Superior',
     area: '42 m²',
     capacityLabel: 'Hasta 2 huéspedes',
@@ -52,14 +69,16 @@ export const ROOM_CATEGORIES = [
       'Escritorio ejecutivo',
       'Vista al jardín',
     ],
-    priceLabel: '$420 USD',
-    priceShort: 'Desde $420 / noche',
+    defaultPriceARS: 85000,
+    priceLabel: '$85.000 ARS',
+    priceShort: 'Desde $85.000 ARS / noche',
     perk: 'WiFi 6 • Desayuno',
     image: '/images/room-superior.jpg',
     alt: 'Habitación Superior con escritorio ejecutivo y vista al jardín',
   },
   {
     id: 'habitacion-estandar',
+    dbTipo: 'Habitación estándar',
     name: 'Habitación Estándar',
     area: '30 m²',
     capacityLabel: 'Hasta 2 huéspedes',
@@ -68,8 +87,9 @@ export const ROOM_CATEGORIES = [
     description:
       'Diseño clásico y funcional con acabados nobles, lencería de algodón egipcio y baño en mármol con amenidades artesanales.',
     amenities: ['Hasta 2 huéspedes', 'Cama Queen', 'Diseño clásico'],
-    priceLabel: '$290 USD',
-    priceShort: 'Desde $290 / noche',
+    defaultPriceARS: 50000,
+    priceLabel: '$50.000 ARS',
+    priceShort: 'Desde $50.000 ARS / noche',
     perk: 'WiFi 6 • Desayuno',
     image: '/images/room-estandar.jpg',
     alt: 'Habitación Estándar con diseño clásico y cama Queen',

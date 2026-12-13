@@ -59,7 +59,7 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Etapa | Comando | Resultado |
 | --- | --- | --- |
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
-| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.44s` (`dist/assets/*.css` `62.17 kB`, `*.js` `381.22 kB`) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.72s` (`dist/assets/*.css` `85.00 kB`, `*.js` `900.68 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
 
 ---
@@ -101,3 +101,25 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
   1. `/admin/dashboard` → [`DashboardAdmin.jsx`](../frontend/src/pages/admin/DashboardAdmin.jsx): selector de período (*Últimos 30 días*, *Este Trimestre*, *Año Actual*), 4 KPIs, gráfico SVG de evolución mensual (barras + tendencia), 2 donuts (*Estado de reservas* y *Rendimiento por Operador: Mails*), barras de ingresos por unidad de negocio y tabla de rendimiento por tipo de habitación.
   2. `/admin/habitaciones` → [`GestionHabitacionesAdmin.jsx`](../frontend/src/pages/admin/GestionHabitacionesAdmin.jsx): contadores en vivo, búsqueda/filtros por categoría y estado, tabla CRUD y modal crear/editar habitación.
   3. `/admin/operadores` → [`GestionOperadoresAdmin.jsx`](../frontend/src/pages/admin/GestionOperadoresAdmin.jsx): contadores en vivo, búsqueda/filtros por turno y estado, tabla CRUD y modal crear/editar operador.
+
+---
+
+## 7. Fase 1: Conexión Funcional de la Pantalla Home
+
+### Base de Datos y Edge Function (`supabase/`)
+- **[`supabase/sql/04_rpc_disponibilidad.sql`](../supabase/sql/04_rpc_disponibilidad.sql)**: función RPC pública `public.consultar_disponibilidad(p_tipo, p_ingreso, p_egreso)` (`SECURITY DEFINER`, permisos `anon` y `authenticated`, validación con fecha local de Buenos Aires) que verifica disponibilidad por tipo de habitación y rango de fechas sin exponer datos privados de `public.reservas`.
+- **[`supabase/functions/enviar-consulta/index.ts`](../supabase/functions/enviar-consulta/index.ts)**: Edge Function opcional (Opción A con Resend) que lee `RESEND_API_KEY` y `CONSULTAS_DESTINO_EMAIL` desde los secretos de Supabase (sin correos hardcodeados en el código).
+
+### Servicios, Catálogo e Imágenes HD
+- **Imágenes HD (`1024×576 px`)**: reemplazadas `room-presidencial.jpg`, `room-deluxe.jpg`, `room-superior.jpg` y `room-estandar.jpg` en [`frontend/public/images/`](../frontend/public/images/README.md), mejorando la nitidez tanto en Home como en el Portal Usuario.
+- **[`frontend/src/constants/roomsCatalog.js`](../frontend/src/constants/roomsCatalog.js)**: alineado `dbTipo` exacto con `02_cambios_bd.sql` (`'Suite presidencial'`, `'Suite deluxe'`, `'Habitación superior'`, `'Habitación estándar'`), tarifas estrictamente en **ARS** y helper `formatARS`.
+- **[`frontend/src/services/externalApisService.js`](../frontend/src/services/externalApisService.js)**: integración en vivo con **Open-Meteo** (clima de Buenos Aires Capital / CABA) y **DolarApi** (cotizaciones informativas USD, EUR y BRL en ARS) con caché de 15 minutos en `sessionStorage`.
+- **[`frontend/src/services/disponibilidadService.js`](../frontend/src/services/disponibilidadService.js)**: lectura de tarifas base desde `public.habitaciones` y consulta de disponibilidad vía RPC `consultar_disponibilidad`.
+- **[`frontend/src/services/consultasService.js`](../frontend/src/services/consultasService.js)**: agregada `enviarConsultaPublica()`, que persiste en `public.consultas` (`estado: 'pendiente'`) e invoca de forma no bloqueante a la Edge Function `enviar-consulta`.
+
+### Componentes y Pantallas Conectadas
+- **[`frontend/src/components/DatePickerInput.jsx`](../frontend/src/components/DatePickerInput.jsx)**: calendario reutilizable con estética *Haute Hospitality* (meses/días en español, formato `DD/MM/YYYY`, dirección de popover configurable y cierre con `Escape`/clic externo) listo para reutilizar en formularios de fechas posteriores.
+- **[`frontend/src/components/HotelLocationMap.jsx`](../frontend/src/components/HotelLocationMap.jsx)**: mapa interactivo con **Leaflet** (`leaflet` instalado en `frontend/package.json`) centrado en **Av. Corrientes entre Maipú y Esmeralda, CABA** con marcadores para el hotel y el **Obelisco**.
+- **[`frontend/src/components/Header.jsx`](../frontend/src/components/Header.jsx)**: header secundario conectado al clima en tiempo real de **Buenos Aires (CABA)**, reloj en zona horaria argentina y cotizaciones informativas en ARS.
+- **[`frontend/src/components/Footer.jsx`](../frontend/src/components/Footer.jsx)**: dirección actualizada a Av. Corrientes entre Maipú y Esmeralda y eliminada la sección *Club Privilegio*.
+- **[`frontend/src/pages/Home.jsx`](../frontend/src/pages/Home.jsx)**: barra de consulta con `DatePickerInput` + selector de *Tipo de habitación* + modal de disponibilidad con enlace a `/login`, tarifas en ARS desde Supabase, mapa interactivo con destaque al Obelisco (sin botón de Google Maps) y formulario *Consultas & Asistencia* conectado a Supabase.

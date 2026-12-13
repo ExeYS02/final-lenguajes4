@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import {
-  ChevronRight,
   Compass,
   Globe,
   Mail,
@@ -13,9 +12,9 @@ function Footer() {
   return (
     <footer className="bg-brand-charcoal text-stone-300 pt-16 pb-12 border-t border-stone-800">
       <div className="max-w-7xl mx-auto px-6 lg:px-10">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-stone-800">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-12 border-b border-stone-800">
           {/* Identidad */}
-          <div className="md:col-span-1">
+          <div>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-9 h-9 rounded-full bg-stone-800 text-brand-gold flex items-center justify-center shrink-0">
                 <svg
@@ -30,7 +29,7 @@ function Footer() {
                 HOTEL MORTADELA
               </span>
             </div>
-            <p className="text-xs text-stone-400 leading-relaxed mb-4">
+            <p className="text-xs text-stone-400 leading-relaxed mb-4 max-w-xs">
               Hospitalidad de primer nivel en una residencia boutique creada para
               trascender lo ordinario.
             </p>
@@ -124,38 +123,12 @@ function Footer() {
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-brand-gold mt-0.5 shrink-0" />
-                <span>Av. de los Ciruelos 1450, CP 1425</span>
+                <span>
+                  Av. Corrientes entre Maipú y Esmeralda, Ciudad Autónoma de
+                  Buenos Aires
+                </span>
               </li>
             </ul>
-          </div>
-
-          {/* Club Privilegio */}
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">
-              Club Privilegio
-            </h4>
-            <p className="text-xs text-stone-400 mb-3">
-              Suscríbase para recibir invitaciones a catas privadas y tarifas
-              preferenciales de temporada.
-            </p>
-            <form
-              className="flex"
-              onSubmit={(e) => e.preventDefault()}
-            >
-              <input
-                className="bg-stone-800 text-stone-200 text-xs px-3 py-2 rounded-l-lg border-none focus:outline-none focus:ring-1 focus:ring-brand-gold w-full placeholder:text-stone-500"
-                placeholder="Su correo electrónico"
-                type="email"
-                aria-label="Correo electrónico para Club Privilegio"
-              />
-              <button
-                type="submit"
-                className="bg-brand-gold text-brand-charcoal px-3 py-2 rounded-r-lg font-bold hover:bg-brand-goldhover transition cursor-pointer flex items-center justify-center"
-                aria-label="Suscribirse"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </form>
           </div>
         </div>
 
