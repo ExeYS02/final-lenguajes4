@@ -24,9 +24,10 @@ export const ROOM_CATEGORIES = [
     amenities: [
       'Hasta 4 huéspedes',
       'Cama King',
+      'Wi-Fi de alta velocidad',
+      'Aire Acondicionado',
       'Terraza privada',
       'Jacuzzi',
-      'Vista panorámica',
     ],
     defaultPriceARS: 240000,
     priceLabel: '$240.000 ARS',
@@ -45,7 +46,14 @@ export const ROOM_CATEGORIES = [
     highlight: 'Sala de estar · Balcón',
     description:
       'Amplitud y serenidad con sala de estar independiente, vestidor amplio y balcón privado ideal para disfrutar el atardecer.',
-    amenities: ['Hasta 2 huéspedes', 'Cama King', 'Sala de estar', 'Balcón'],
+    amenities: [
+      'Hasta 2 huéspedes',
+      'Cama King',
+      'Wi-Fi de alta velocidad',
+      'Aire Acondicionado',
+      'Sala de estar',
+      'Balcón',
+    ],
     defaultPriceARS: 120000,
     priceLabel: '$120.000 ARS',
     priceShort: 'Desde $120.000 ARS / noche',
@@ -66,6 +74,8 @@ export const ROOM_CATEGORIES = [
     amenities: [
       'Hasta 2 huéspedes',
       'Cama Queen o Twin',
+      'Wi-Fi de alta velocidad',
+      'Aire Acondicionado',
       'Escritorio ejecutivo',
       'Vista al jardín',
     ],
@@ -86,7 +96,13 @@ export const ROOM_CATEGORIES = [
     highlight: 'Diseño clásico',
     description:
       'Diseño clásico y funcional con acabados nobles, lencería de algodón egipcio y baño en mármol con amenidades artesanales.',
-    amenities: ['Hasta 2 huéspedes', 'Cama Queen', 'Diseño clásico'],
+    amenities: [
+      'Hasta 2 huéspedes',
+      'Cama Queen',
+      'Wi-Fi de alta velocidad',
+      'Aire Acondicionado',
+      'Diseño clásico',
+    ],
     defaultPriceARS: 50000,
     priceLabel: '$50.000 ARS',
     priceShort: 'Desde $50.000 ARS / noche',
@@ -96,53 +112,56 @@ export const ROOM_CATEGORIES = [
   },
 ];
 
+export function getRoomCategoryByDbTipo(dbTipo) {
+  const norm = String(dbTipo || '').trim().toLowerCase();
+  return (
+    ROOM_CATEGORIES.find(
+      (cat) =>
+        cat.dbTipo.toLowerCase() === norm || cat.name.toLowerCase() === norm
+    ) || null
+  );
+}
+
+// Los 4 servicios oficiales unificados con la Home y public.servicios (cobro diario en ARS)
 export const HOTEL_SERVICES = [
   {
     id: 'spa',
-    name: 'Spa & Wellness',
+    icon: 'sparkles',
+    name: 'Spa Holístico & Sauna',
     description:
-      'Masajes terapéuticos, circuito hídrico de contraste y sauna finlandés en un santuario de silencio.',
+      'Terapias relajantes con aceites esenciales botánicos, circuito de aguas termales y sauna finlandés seco.',
     schedule: '08:00 – 21:00 HRS',
-    note: 'Reserva previa',
+    note: 'Cobro diario por noche',
+    defaultPriceARS: 25000,
   },
   {
     id: 'restaurante',
-    name: 'Restaurante Gourmet',
+    icon: 'utensils',
+    name: 'Restaurante De Autor',
     description:
-      'Alta cocina internacional de temporada maridada con nuestra exclusiva cava de vinos de autor.',
+      'Menú degustación estacional con ingredientes orgánicos y maridaje curado por nuestro sommelier en jefe.',
     schedule: '07:00 – 23:30 HRS',
-    note: 'Desayuno, almuerzo y cena',
-  },
-  {
-    id: 'concierge',
-    name: 'Concierge 24/7',
-    description:
-      'Asistencia personalizada, reservas en teatros, museos y diseño de experiencias privadas en la ciudad.',
-    schedule: '24 HORAS',
-    note: 'Atención continua',
+    note: 'Cobro diario por noche',
+    defaultPriceARS: 30000,
   },
   {
     id: 'piscina',
-    name: 'Piscina Climatizada & Solárium',
+    icon: 'waves',
+    name: 'Piscina Climatizada',
     description:
-      'Piscina panorámica con temperatura regulada y tumbonas de lino en terraza privada.',
+      'Espacio semicubierto abierto todo el año con tumbonas reclinables, bar acuático y vista al cielo nocturno.',
     schedule: '07:00 – 22:00 HRS',
-    note: 'Acceso exclusivo huéspedes',
+    note: 'Cobro diario por noche',
+    defaultPriceARS: 12000,
   },
   {
-    id: 'traslado',
-    name: 'Traslado Privado',
+    id: 'transfer',
+    icon: 'car',
+    name: 'Transfer Privado',
     description:
-      'Servicio de chofer privado aeropuerto-hotel en flota de sedanes ejecutivos de alta gama.',
+      'Recepción y traslados privados desde y hacia el aeropuerto en vehículos ejecutivos con comodidades de lujo.',
     schedule: 'BAJO SOLICITUD',
-    note: 'Coordinar con Concierge',
-  },
-  {
-    id: 'eventos',
-    name: 'Salón de Eventos & Business Center',
-    description:
-      'Salas privadas equipadas con tecnología audiovisual de última generación y servicio de catering.',
-    schedule: '06:00 – 22:00 HRS',
-    note: 'Acceso con llave de habitación',
+    note: 'Cobro diario por noche',
+    defaultPriceARS: 20000,
   },
 ];

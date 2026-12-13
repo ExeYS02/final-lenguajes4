@@ -59,7 +59,7 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Etapa | Comando | Resultado |
 | --- | --- | --- |
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
-| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.54s` (`dist/assets/*.css` `88.32 kB`, `*.js` `939.68 kB`) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `2.37s` (`dist/assets/*.css` `90.66 kB`, `*.js` `1,001.44 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
 
 ---
@@ -148,3 +148,22 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
   - Flujo guiado de **Recuperar contraseña** en 3 pasos con código OTP de 6 dígitos, cronómetro de **5 minutos (`05:00`)** y botón *Reenviar código* habilitado a los **60 segundos**.
   - Eliminados los botones provisionales de acceso rápido.
 - **[`frontend/src/main.jsx`](../frontend/src/main.jsx)**, **[`frontend/src/App.jsx`](../frontend/src/App.jsx)**, **[`frontend/src/components/Header.jsx`](../frontend/src/components/Header.jsx)**, **[`frontend/src/layouts/UserLayout.jsx`](../frontend/src/layouts/UserLayout.jsx)**, **[`frontend/src/layouts/OperatorLayout.jsx`](../frontend/src/layouts/OperatorLayout.jsx)** y **[`frontend/src/layouts/AdminLayout.jsx`](../frontend/src/layouts/AdminLayout.jsx)**: conectado `AuthProvider`, rutas protegidas por rol, botón dinámico `MI PORTAL` / `INGRESAR`, nombre/rol reales del usuario autenticado y cierre de sesión real (`signOut`).
+
+---
+
+## 9. Fase 3: Conectividad del Portal de Usuario (`reserva_servicios`, Efectivo y Mercado Pago)
+
+### Base de Datos y Edge Functions (`supabase/`)
+- **[`supabase/sql/08_servicios_oficiales_y_rpc_reserva.sql`](../supabase/sql/08_servicios_oficiales_y_rpc_reserva.sql)**:
+  - Sincroniza los **4 servicios oficiales** con sus precios diarios en ARS (`Spa Holístico & Sauna` \$25.000, `Restaurante De Autor` \$30.000, `Piscina Climatizada` \$12.000, `Transfer Privado` \$20.000) y limpia los 5 servicios de prueba anteriores si no están referenciados.
+  - Crea la RPC segura `public.buscar_opciones_reserva(p_tipo, p_ingreso, p_egreso, p_huespedes)` (`SECURITY DEFINER`, `authenticated`) para buscar disponibilidad de la categoría solicitada y de los otros tipos compatibles por fecha y capacidad sin exponer reservas ajenas.
+- **[`supabase/functions/crear-preferencia-mp/index.ts`](../supabase/functions/crear-preferencia-mp/index.ts)**: valida JWT y titularidad de la reserva, arma el detalle desde la BD (alojamiento + `reserva_servicios`), crea la preferencia en **Mercado Pago Checkout Pro** en ARS y registra el pago inicial en `public.pagos` (`estado: 'pendiente'`, `mp_preference_id`).
+- **[`supabase/functions/webhook-mp/index.ts`](../supabase/functions/webhook-mp/index.ts)**: verifica el estado real contra la API de Mercado Pago (`GET /v1/payments/{id}`) y actualiza `public.pagos` (`estado: 'aprobado'`), disparando automáticamente `pagos_confirmar_reserva` para confirmar la reserva.
+
+### Catálogo, Servicios y Pantallas Conectadas (`frontend/src/`)
+- **[`frontend/src/constants/roomsCatalog.js`](../frontend/src/constants/roomsCatalog.js)**: `HOTEL_SERVICES` unificado a los **4 servicios oficiales de la Home** y helper `getRoomCategoryByDbTipo()`.
+- **[`frontend/src/services/usuarioService.js`](../frontend/src/services/usuarioService.js)**: `actualizarPerfilUsuario`, `fetchServiciosDisponibles`, `buscarOpcionesReserva`, `crearReservaConServicios` (inserta `reserva_servicios` con `cantidad = noches` para cumplir `(precio_noche + servicios) * noches` con los triggers de `05_precio_servicios.sql`, más rollback seguro y manejo de `23P01`), `iniciarPagoMercadoPago`, `fetchMisReservasResumen` y `enviarConsultaUsuario`.
+- **[`frontend/src/pages/usuario/InformacionUsuario.jsx`](../frontend/src/pages/usuario/InformacionUsuario.jsx)**: saludo con el nombre real del huésped, leyenda recortada, ficha única de *Datos Personales* con *Fecha de registro* integrada (eliminada la tarjeta *Socio*), edición real en `public.perfiles` con `NationalitySelect` y leyenda de hospitalidad reubicada debajo con tipografía agrandada.
+- **[`frontend/src/pages/usuario/TiposHabitacionesServicios.jsx`](../frontend/src/pages/usuario/TiposHabitacionesServicios.jsx)**: tarifas ARS en vivo desde BD, aviso destacado de **Wi-Fi y Aire Acondicionado** incluidos en todas las habitaciones y los 4 servicios oficiales con su tarifa diaria en ARS.
+- **[`frontend/src/pages/usuario/ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)**: calendarios `DatePickerInput`, campo *Cantidad de Personas* (1 habitación por reserva, eliminado el botón de agregar múltiples tipos), selector dinámico de los 4 servicios que oculta los ya agregados, modal de disponibilidad principal + recomendaciones alternativas, y flujo de pago en **Efectivo** (comprobante `HM-XXXX` en estado `pendiente` para cobro/liberación por el Operador) o **Mercado Pago Checkout Pro** (redirección y lectura de retorno `?mp_status=...`).
+- **[`frontend/src/pages/usuario/ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)**: campos **Nombre**, **Apellido** y **Correo Electrónico** precargados y bloqueados (`readOnly disabled`), selector opcional de reserva propia `HM-XXXX`, validaciones en español y registro real en `public.consultas`.

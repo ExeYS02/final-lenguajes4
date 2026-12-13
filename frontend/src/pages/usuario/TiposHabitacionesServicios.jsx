@@ -1,37 +1,67 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Bell,
-  Briefcase,
   Car,
   ChevronLeft,
   ChevronRight,
+  Snowflake,
   Sparkles,
   Utensils,
   Waves,
+  Wifi,
   X,
 } from 'lucide-react';
 import SafeImage from '../../components/SafeImage';
 import {
+  formatARS,
   HOTEL_SERVICES,
   ROOM_CATEGORIES,
 } from '../../constants/roomsCatalog';
+import { fetchTarifasBasePorTipo } from '../../services/disponibilidadService';
+import { fetchServiciosDisponibles } from '../../services/usuarioService';
 
 const SERVICE_ICONS = {
-  spa: Sparkles,
-  restaurante: Utensils,
-  concierge: Bell,
-  piscina: Waves,
-  traslado: Car,
-  eventos: Briefcase,
+  sparkles: Sparkles,
+  utensils: Utensils,
+  waves: Waves,
+  car: Car,
 };
 
 function TiposHabitacionesServicios() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [selectedRoom, setSelectedRoom] = useState(null);
-  const [servicePage, setServicePage] = useState(0);
-  const servicesTrackRef = useRef(null);
+  const [tarifasDB, setTarifasDB] = useState({});
+  const [serviciosDB, setServiciosDB] = useState({});
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchTarifasBasePorTipo()
+      .then((data) => {
+        if (!cancelled) setTarifasDB(data);
+      })
+      .catch(() => {
+        // Mantiene tarifas base en ARS del catálogo si falla la consulta
+      });
+
+    fetchServiciosDisponibles()
+      .then((rows) => {
+        if (cancelled) return;
+        const byName = {};
+        for (const row of rows) {
+          byName[row.nombre.toLowerCase()] = row;
+        }
+        setServiciosDB(byName);
+      })
+      .catch(() => {
+        // Mantiene catálogo oficial de servicios como respaldo
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -53,26 +83,16 @@ function TiposHabitacionesServicios() {
     setCurrentSlide((prev) => (prev + 1) % ROOM_CATEGORIES.length);
   };
 
-  const scrollServices = (direction) => {
-    const track = servicesTrackRef.current;
-    if (!track) return;
-    track.scrollBy({ left: direction * 380, behavior: 'smooth' });
-    setServicePage(direction > 0 ? 1 : 0);
-  };
-
-  const scrollServicesTo = (page) => {
-    const track = servicesTrackRef.current;
-    if (!track) return;
-    track.scrollTo({
-      left: page === 0 ? 0 : track.scrollWidth / 2,
-      behavior: 'smooth',
-    });
-    setServicePage(page);
-  };
-
-  const handleGoToReserve = (roomName) => {
+  const handleGoToReserve = (room) => {
     setSelectedRoom(null);
-    navigate('/usuario/reservar', { state: { selectedRoomType: roomName } });
+    navigate('/usuario/reservar', {
+      state: { selectedRoomDbTipo: room.dbTipo },
+    });
+  };
+
+  const getRoomPriceARS = (room) => {
+    const dbInfo = tarifasDB[room.dbTipo.toLowerCase()];
+    return dbInfo?.precioMinimo ?? room.defaultPriceARS;
   };
 
   return (
@@ -109,6 +129,34 @@ function TiposHabitacionesServicios() {
           </span>
         </div>
 
+        {/* Nota aclaratoria: Wi-Fi y Aire Acondicionado incluidos en todas las habitaciones */}
+        <div className="rounded-2xl bg-surface-container-low/80 border border-outline-variant/40 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="w-9 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/40 flex items-center justify-center text-secondary">
+                <Wifi className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <span className="w-9 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/40 flex items-center justify-center text-secondary">
+                <Snowflake className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.14em] font-semibold text-secondary">
+                Comodidades estándar incluidas
+              </p>
+              <p className="text-xs sm:text-sm text-on-surface mt-0.5 leading-relaxed">
+                Todas nuestras habitaciones cuentan con acceso a{' '}
+                <strong>Wi-Fi de alta velocidad</strong> y{' '}
+                <strong>Aire Acondicionado</strong> (frío/calor) sin costo
+                adicional durante toda su estadía.
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] uppercase tracking-[0.14em] font-semibold px-3 py-1 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed shrink-0 self-start sm:self-center">
+            Incluido en todas
+          </span>
+        </div>
+
         {/* Carrusel de 4 diapositivas */}
         <div className="relative max-w-4xl mx-auto">
           <div className="overflow-hidden rounded-2xl">
@@ -116,48 +164,51 @@ function TiposHabitacionesServicios() {
               className="flex transition-transform duration-500 ease-out"
               style={{ transform: `translateX(-${currentSlide * 100}%)` }}
             >
-              {ROOM_CATEGORIES.map((room) => (
-                <div key={room.id} className="w-full shrink-0 px-1 py-1">
-                  <article
-                    onClick={() => setSelectedRoom(room)}
-                    className="bg-surface-container-lowest rounded-2xl border border-primary/10 overflow-hidden ambient-shadow transition-all duration-300 hover:-translate-y-0.5 hover:border-secondary/60 cursor-pointer flex flex-col"
-                  >
-                    <div className="w-full overflow-hidden bg-surface-container-low aspect-[16/8.5] max-h-[360px]">
-                      <SafeImage
-                        src={room.image}
-                        alt={room.alt}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="p-6 flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <h3 className="font-serif text-2xl md:text-3xl font-normal text-primary">
-                          {room.name}
-                        </h3>
-                        <span className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary bg-secondary-fixed/50 px-3 py-1 rounded-full shrink-0">
-                          {room.area}
-                        </span>
+              {ROOM_CATEGORIES.map((room) => {
+                const priceARS = getRoomPriceARS(room);
+                return (
+                  <div key={room.id} className="w-full shrink-0 px-1 py-1">
+                    <article
+                      onClick={() => setSelectedRoom(room)}
+                      className="bg-surface-container-lowest rounded-2xl border border-primary/10 overflow-hidden ambient-shadow transition-all duration-300 hover:-translate-y-0.5 hover:border-secondary/60 cursor-pointer flex flex-col"
+                    >
+                      <div className="w-full overflow-hidden bg-surface-container-low aspect-[16/8.5] max-h-[360px]">
+                        <SafeImage
+                          src={room.image}
+                          alt={room.alt}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                        {room.description}
-                      </p>
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <div className="flex flex-wrap gap-2">
-                          <span className="text-xs font-medium bg-surface-container-low text-on-surface px-3 py-1 rounded-full">
-                            {room.capacityLabel}
-                          </span>
-                          <span className="text-xs font-medium bg-surface-container-low text-on-surface px-3 py-1 rounded-full">
-                            {room.bedLabel}
+                      <div className="p-6 flex flex-col gap-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <h3 className="font-serif text-2xl md:text-3xl font-normal text-primary">
+                            {room.name}
+                          </h3>
+                          <span className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary bg-secondary-fixed/50 px-3 py-1 rounded-full shrink-0">
+                            {room.area}
                           </span>
                         </div>
-                        <span className="text-xs font-semibold text-secondary">
-                          {room.priceLabel} / noche
-                        </span>
+                        <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                          {room.description}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <div className="flex flex-wrap gap-2">
+                            <span className="text-xs font-medium bg-surface-container-low text-on-surface px-3 py-1 rounded-full">
+                              {room.capacityLabel}
+                            </span>
+                            <span className="text-xs font-medium bg-surface-container-low text-on-surface px-3 py-1 rounded-full">
+                              {room.bedLabel}
+                            </span>
+                          </div>
+                          <span className="text-xs sm:text-sm font-semibold text-secondary">
+                            Desde {formatARS(priceARS)} / noche
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                </div>
-              ))}
+                    </article>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -201,7 +252,7 @@ function TiposHabitacionesServicios() {
         </div>
       </section>
 
-      {/* Sección 2: Servicios del Hotel */}
+      {/* Sección 2: Los 4 Servicios Oficiales del Hotel (mismos nombres que en la Home) */}
       <section className="space-y-6 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
@@ -209,85 +260,54 @@ function TiposHabitacionesServicios() {
               EXPERIENCIAS &amp; BIENESTAR
             </span>
             <h2 className="font-serif text-2xl md:text-3xl font-normal text-primary mt-1">
-              Servicios del Hotel
+              Servicios Exclusivos
             </h2>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-on-surface-variant hidden md:inline">
-              Atención personalizada durante toda su estancia
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollServices(-1)}
-                aria-label="Servicio anterior"
-                className="w-9 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/50 text-primary hover:bg-secondary hover:text-on-secondary hover:border-secondary flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollServices(1)}
-                aria-label="Siguiente servicio"
-                className="w-9 h-9 rounded-full bg-surface-container-lowest border border-outline-variant/50 text-primary hover:bg-secondary hover:text-on-secondary hover:border-secondary flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <span className="text-xs text-on-surface-variant">
+            Opcionales por día al momento de reservar · Tarifas en ARS
+          </span>
         </div>
 
-        <div
-          ref={servicesTrackRef}
-          className="flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2"
-        >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {HOTEL_SERVICES.map((service) => {
-            const Icon = SERVICE_ICONS[service.id] || Sparkles;
+            const dbService = serviciosDB[service.name.toLowerCase()];
+            const priceARS = dbService?.precio ?? service.defaultPriceARS;
+            const Icon = SERVICE_ICONS[service.icon] || Sparkles;
+
             return (
               <div
                 key={service.id}
-                className="w-full sm:w-[calc(50%-0.65rem)] lg:w-[calc(33.333%-0.85rem)] shrink-0 snap-start bg-surface-container-lowest rounded-2xl p-6 border border-primary/10 ambient-shadow flex flex-col justify-between gap-5"
+                className="bg-surface-container-lowest rounded-2xl p-6 border border-primary/10 ambient-shadow flex flex-col justify-between gap-5 hover:-translate-y-0.5 transition-transform duration-300"
               >
                 <div className="space-y-3">
                   <div className="w-11 h-11 rounded-full bg-surface-container-low flex items-center justify-center text-secondary">
                     <Icon className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <h3 className="text-base font-semibold text-primary">
+                  <h3 className="font-serif text-2xl font-normal text-primary leading-snug">
                     {service.name}
                   </h3>
                   <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                    {service.description}
+                    {dbService?.descripcion || service.description}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-outline-variant/30 flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-secondary">
+                <div className="pt-4 border-t border-outline-variant/30 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant">
+                      Tarifa diaria
+                    </span>
+                    <span className="text-xs font-semibold text-secondary">
+                      {formatARS(priceARS)} / día
+                    </span>
+                  </div>
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-outline">
                     {service.schedule}
-                  </span>
-                  <span className="text-xs text-on-surface-variant">
-                    {service.note}
-                  </span>
+                  </p>
                 </div>
               </div>
             );
           })}
-        </div>
-
-        <div className="flex items-center justify-center gap-2.5">
-          {[0, 1].map((dot) => (
-            <button
-              key={dot}
-              type="button"
-              onClick={() => scrollServicesTo(dot)}
-              aria-label={dot === 0 ? 'Ver primeros servicios' : 'Ver más servicios'}
-              className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
-                servicePage === dot
-                  ? 'w-8 bg-secondary'
-                  : 'w-2.5 bg-outline-variant/60 hover:bg-secondary/60'
-              }`}
-            />
-          ))}
         </div>
       </section>
 
@@ -351,7 +371,7 @@ function TiposHabitacionesServicios() {
               <div className="pt-5 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <span className="font-serif text-2xl font-semibold text-primary">
-                    {selectedRoom.priceLabel}
+                    {formatARS(getRoomPriceARS(selectedRoom))}
                   </span>
                   <span className="text-xs text-on-surface-variant">
                     {' '}
@@ -360,7 +380,7 @@ function TiposHabitacionesServicios() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleGoToReserve(selectedRoom.name)}
+                  onClick={() => handleGoToReserve(selectedRoom)}
                   className="text-xs font-medium text-on-primary bg-primary hover:bg-secondary rounded-full px-6 py-2.5 transition-colors cursor-pointer"
                 >
                   Consultar disponibilidad
