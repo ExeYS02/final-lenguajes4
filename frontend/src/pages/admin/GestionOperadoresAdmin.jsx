@@ -1,7 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Eye,
+  EyeOff,
   Pencil,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Trash2,
@@ -9,62 +14,29 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  actualizarOperador,
+  crearOperador,
+  eliminarOperador,
+  fetchOperadores,
+  fetchResumenOperadores,
+} from '../../services/operadoresService';
 
-const INITIAL_OPERATORS = [
-  {
-    id: 1,
-    name: 'Sofía Martínez',
-    legajo: 'OP-104',
-    email: 'sofia.martinez@hotelmortadela.com',
-    phone: '+34 612 345 678',
-    shift: 'Mañana',
-    status: 'Activo',
-  },
-  {
-    id: 2,
-    name: 'Carlos Rodríguez',
-    legajo: 'OP-108',
-    email: 'carlos.rodriguez@hotelmortadela.com',
-    phone: '+34 623 456 789',
-    shift: 'Tarde',
-    status: 'Activo',
-  },
-  {
-    id: 3,
-    name: 'Lucía Fernández',
-    legajo: 'OP-112',
-    email: 'lucia.fernandez@hotelmortadela.com',
-    phone: '+34 634 567 890',
-    shift: 'Noche',
-    status: 'Inactivo',
-  },
-  {
-    id: 4,
-    name: 'Mateo Gómez',
-    legajo: 'OP-115',
-    email: 'mateo.gomez@hotelmortadela.com',
-    phone: '+34 645 678 901',
-    shift: 'Mañana',
-    status: 'Activo',
-  },
-  {
-    id: 5,
-    name: 'Valentina Ruiz',
-    legajo: 'OP-119',
-    email: 'valentina.ruiz@hotelmortadela.com',
-    phone: '+34 656 789 012',
-    shift: 'Tarde',
-    status: 'Activo',
-  },
-];
+const PAGE_SIZE = 10;
 
 const EMPTY_FORM = {
-  name: '',
+  nombre: '',
+  apellido: '',
   email: '',
-  phone: '',
-  shift: 'Mañana',
-  status: 'Activo',
+  telefono: '',
+  password: '',
+  activo: true,
 };
+
+function getFullName(op) {
+  const full = `${op.nombre ?? ''} ${op.apellido ?? ''}`.trim();
+  return full || op.email || 'Operador';
+}
 
 function getInitials(fullName) {
   return fullName
@@ -75,89 +47,207 @@ function getInitials(fullName) {
     .join('');
 }
 
+function formatDate(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 function GestionOperadoresAdmin() {
-  const [operators, setOperators] = useState(INITIAL_OPERATORS);
+  const [operators, setOperators] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [shiftFilter, setShiftFilter] = useState('all');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [orderFilter, setOrderFilter] = useState('recientes');
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingOperator, setEditingOperator] = useState(null);
   const [formState, setFormState] = useState(EMPTY_FORM);
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const stats = useMemo(() => {
-    const total = operators.length;
-    const active = operators.filter((op) => op.status === 'Activo').length;
-    const inactive = operators.filter((op) => op.status === 'Inactivo').length;
-    return { total, active, inactive };
-  }, [operators]);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
-  const filteredOperators = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return operators.filter((op) => {
-      const matchesQuery =
-        !q ||
-        op.name.toLowerCase().includes(q) ||
-        op.email.toLowerCase().includes(q) ||
-        op.legajo.toLowerCase().includes(q);
-      const matchesShift = shiftFilter === 'all' || op.shift === shiftFilter;
-      const matchesStatus =
-        statusFilter === 'all' || op.status === statusFilter;
-      return matchesQuery && matchesShift && matchesStatus;
-    });
-  }, [operators, searchQuery, shiftFilter, statusFilter]);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Resumen global de operadores
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchResumenOperadores()
+      .then((resumen) => {
+        if (!cancelled) setStats(resumen);
+      })
+      .catch(() => {
+        // El error principal del listado informará al usuario
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick]);
+
+  // Listado paginado y filtrado desde Supabase
+  useEffect(() => {
+    let cancelled = false;
+    const currentRequestId = ++requestIdRef.current;
+
+    async function run() {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      setLoading(true);
+      setError('');
+
+      try {
+        const { data, total } = await fetchOperadores({
+          busqueda: debouncedSearch,
+          estado: statusFilter,
+          orden: orderFilter,
+          page,
+          pageSize: PAGE_SIZE,
+        });
+
+        if (cancelled || currentRequestId !== requestIdRef.current) return;
+        setOperators(data);
+        setTotalCount(total);
+      } catch (err) {
+        if (cancelled || currentRequestId !== requestIdRef.current) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron consultar los operadores en la base de datos.'
+        );
+      } finally {
+        if (!cancelled && currentRequestId === requestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    }
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, statusFilter, orderFilter, page, refreshTick]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const openCreateModal = () => {
-    setEditingId(null);
+    setEditingOperator(null);
     setFormState(EMPTY_FORM);
+    setShowPassword(false);
+    setFormError('');
     setModalOpen(true);
   };
 
   const openEditModal = (op) => {
-    setEditingId(op.id);
+    setEditingOperator(op);
     setFormState({
-      name: op.name,
-      email: op.email,
-      phone: op.phone,
-      shift: op.shift,
-      status: op.status,
+      nombre: op.nombre ?? '',
+      apellido: op.apellido ?? '',
+      email: op.email ?? '',
+      telefono: op.telefono ?? '',
+      password: '',
+      activo: op.activo !== false,
     });
+    setShowPassword(false);
+    setFormError('');
     setModalOpen(true);
   };
 
   const closeModal = () => {
+    if (submitting) return;
     setModalOpen(false);
-    setEditingId(null);
+    setEditingOperator(null);
     setFormState(EMPTY_FORM);
+    setFormError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const payload = {
-      name: formState.name.trim(),
-      email: formState.email.trim(),
-      phone: formState.phone.trim(),
-      shift: formState.shift,
-      status: formState.status,
-    };
+    setSubmitting(true);
+    setFormError('');
 
-    if (editingId !== null) {
-      setOperators((prev) =>
-        prev.map((op) => (op.id === editingId ? { ...op, ...payload } : op))
+    try {
+      if (editingOperator) {
+        await actualizarOperador(editingOperator.id, formState);
+      } else {
+        if (formState.password.length < 6) {
+          throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        }
+        await crearOperador(formState);
+      }
+
+      setModalOpen(false);
+      setEditingOperator(null);
+      setFormState(EMPTY_FORM);
+      setRefreshTick((prev) => prev + 1);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el operador.'
       );
-    } else {
-      const nextCode = `OP-${120 + operators.length}`;
-      setOperators((prev) => [
-        { id: Date.now(), legajo: nextCode, ...payload },
-        ...prev,
-      ]);
+    } finally {
+      setSubmitting(false);
     }
-
-    closeModal();
   };
 
-  const handleDelete = (id) => {
-    setOperators((prev) => prev.filter((op) => op.id !== id));
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setSubmitting(true);
+    setDeleteError('');
+
+    try {
+      await eliminarOperador(deleteTarget.id);
+      setDeleteTarget(null);
+      setRefreshTick((prev) => prev + 1);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar el operador.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    statusFilter !== 'all' ||
+    orderFilter !== 'recientes';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
+    setStatusFilter('all');
+    setOrderFilter('recientes');
+    setPage(1);
   };
 
   return (
@@ -172,19 +262,33 @@ function GestionOperadoresAdmin() {
             Gestión de Operadores
           </h1>
           <p className="text-sm text-on-surface-variant">
-            Administración de cuentas, turnos, permisos y estado operativo del
-            equipo de recepción.
+            Administración de cuentas, datos de contacto y estado operativo del
+            equipo de recepción desde la base de datos.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary rounded-full px-6 py-3 text-xs font-medium hover:bg-secondary hover:-translate-y-0.5 transition-all duration-300 ambient-shadow shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Nuevo Operador</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setRefreshTick((prev) => prev + 1)}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-xs font-medium text-primary hover:border-secondary hover:text-secondary transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>Actualizar</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 bg-primary text-on-primary rounded-full px-6 py-3 text-xs font-medium hover:bg-secondary hover:-translate-y-0.5 transition-all duration-300 ambient-shadow cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Nuevo Operador</span>
+          </button>
+        </div>
       </section>
 
       {/* 3 Tarjetas Resumen */}
@@ -231,7 +335,7 @@ function GestionOperadoresAdmin() {
       </section>
 
       {/* Barra de Búsqueda y Filtros */}
-      <section className="bg-surface-container-lowest rounded-2xl p-5 border border-primary/5 ambient-shadow">
+      <section className="bg-surface-container-lowest rounded-2xl p-5 border border-primary/5 ambient-shadow space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-end">
           <div className="md:col-span-6">
             <label
@@ -250,30 +354,10 @@ function GestionOperadoresAdmin() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nombre, email o legajo..."
+                placeholder="Buscar por nombre, apellido, email o teléfono..."
                 className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none pl-7 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/60 transition-colors"
               />
             </div>
-          </div>
-
-          <div className="md:col-span-3">
-            <label
-              htmlFor="admin-op-shift"
-              className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1.5"
-            >
-              Turno
-            </label>
-            <select
-              id="admin-op-shift"
-              value={shiftFilter}
-              onChange={(e) => setShiftFilter(e.target.value)}
-              className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface cursor-pointer"
-            >
-              <option value="all">Todos los turnos</option>
-              <option value="Mañana">Mañana</option>
-              <option value="Tarde">Tarde</option>
-              <option value="Noche">Noche</option>
-            </select>
           </div>
 
           <div className="md:col-span-3">
@@ -286,16 +370,64 @@ function GestionOperadoresAdmin() {
             <select
               id="admin-op-status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface cursor-pointer"
             >
               <option value="all">Todos</option>
-              <option value="Activo">Activo</option>
-              <option value="Inactivo">Inactivo</option>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-3">
+            <label
+              htmlFor="admin-op-order"
+              className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1.5"
+            >
+              Ordenar por
+            </label>
+            <select
+              id="admin-op-order"
+              value={orderFilter}
+              onChange={(e) => {
+                setOrderFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface cursor-pointer"
+            >
+              <option value="recientes">Más recientes</option>
+              <option value="nombre">Nombre (A-Z)</option>
             </select>
           </div>
         </div>
+
+        {hasActiveFilters && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Limpiar filtros</span>
+            </button>
+          </div>
+        )}
       </section>
+
+      {/* Error */}
+      {error && (
+        <section
+          role="alert"
+          className="bg-error-container/60 border border-error/30 rounded-2xl p-5 flex items-center gap-3 text-on-error-container"
+        >
+          <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <p className="text-xs font-medium">{error}</p>
+        </section>
+      )}
 
       {/* Tabla CRUD de Operadores */}
       <section className="bg-surface-container-lowest rounded-2xl border border-primary/5 ambient-shadow overflow-hidden">
@@ -313,7 +445,7 @@ function GestionOperadoresAdmin() {
                   Teléfono
                 </th>
                 <th className="py-4 px-6 text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant">
-                  Turno
+                  Fecha de alta
                 </th>
                 <th className="py-4 px-6 text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant">
                   Estado
@@ -324,19 +456,30 @@ function GestionOperadoresAdmin() {
               </tr>
             </thead>
             <tbody className="divide-y divide-primary/5">
-              {filteredOperators.length === 0 ? (
+              {loading && operators.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-12 px-6 text-center text-sm text-on-surface-variant"
+                  >
+                    Consultando operadores en la base de datos...
+                  </td>
+                </tr>
+              ) : operators.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
                     className="py-10 px-6 text-center text-sm text-on-surface-variant"
                   >
-                    No se encontraron operadores con los criterios
-                    seleccionados.
+                    {hasActiveFilters
+                      ? 'No se encontraron operadores en la base de datos con los criterios seleccionados.'
+                      : 'No hay operadores registrados todavía.'}
                   </td>
                 </tr>
               ) : (
-                filteredOperators.map((op, index) => {
-                  const isActive = op.status === 'Activo';
+                operators.map((op, index) => {
+                  const fullName = getFullName(op);
+                  const isActive = op.activo !== false;
                   return (
                     <tr
                       key={op.id}
@@ -351,26 +494,26 @@ function GestionOperadoresAdmin() {
                                 : 'bg-surface-container-high text-on-surface'
                             }`}
                           >
-                            {getInitials(op.name)}
+                            {getInitials(fullName)}
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-on-surface whitespace-nowrap">
-                              {op.name}
+                              {fullName}
                             </p>
                             <p className="text-xs text-on-surface-variant whitespace-nowrap">
-                              Legajo #{op.legajo}
+                              ID #{op.id.slice(0, 8).toUpperCase()}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className="py-4 px-6 text-sm text-on-surface-variant">
-                        {op.email}
+                        {op.email || '—'}
                       </td>
                       <td className="py-4 px-6 text-sm text-on-surface-variant whitespace-nowrap">
-                        {op.phone}
+                        {op.telefono || '—'}
                       </td>
-                      <td className="py-4 px-6 text-sm text-on-surface whitespace-nowrap">
-                        {op.shift}
+                      <td className="py-4 px-6 text-sm text-on-surface-variant whitespace-nowrap">
+                        {formatDate(op.created_at)}
                       </td>
                       <td className="py-4 px-6 whitespace-nowrap">
                         <span
@@ -385,7 +528,7 @@ function GestionOperadoresAdmin() {
                               isActive ? 'bg-secondary' : 'bg-outline'
                             }`}
                           />
-                          {op.status}
+                          {isActive ? 'Activo' : 'Inactivo'}
                         </span>
                       </td>
                       <td className="py-4 px-6 text-right whitespace-nowrap">
@@ -393,7 +536,7 @@ function GestionOperadoresAdmin() {
                           <button
                             type="button"
                             onClick={() => openEditModal(op)}
-                            aria-label={`Editar operador ${op.name}`}
+                            aria-label={`Editar operador ${fullName}`}
                             title="Editar operador"
                             className="p-2 rounded-full text-on-surface-variant hover:text-secondary hover:bg-surface-container transition-colors cursor-pointer"
                           >
@@ -401,8 +544,11 @@ function GestionOperadoresAdmin() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(op.id)}
-                            aria-label={`Eliminar operador ${op.name}`}
+                            onClick={() => {
+                              setDeleteError('');
+                              setDeleteTarget(op);
+                            }}
+                            aria-label={`Eliminar operador ${fullName}`}
                             title="Eliminar operador"
                             className="p-2 rounded-full text-on-surface-variant hover:text-error hover:bg-error-container/40 transition-colors cursor-pointer"
                           >
@@ -418,32 +564,30 @@ function GestionOperadoresAdmin() {
           </table>
         </div>
 
-        {/* Paginación visual */}
+        {/* Paginación real */}
         <div className="px-6 py-4 bg-surface-container-low border-t border-primary/10 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-on-surface-variant">
             Mostrando{' '}
-            <strong className="text-on-surface">
-              {filteredOperators.length}
-            </strong>{' '}
-            de <strong className="text-on-surface">{operators.length}</strong>{' '}
-            operadores
+            <strong className="text-on-surface">{operators.length}</strong> de{' '}
+            <strong className="text-on-surface">{totalCount}</strong> operadores
           </p>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Anterior
             </button>
+            <span className="px-3 py-1 rounded-full bg-primary text-on-primary text-xs font-medium">
+              {page} / {totalPages}
+            </span>
             <button
               type="button"
-              className="w-8 h-8 rounded-full bg-primary text-on-primary text-xs font-medium flex items-center justify-center cursor-pointer"
-            >
-              1
-            </button>
-            <button
-              type="button"
-              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Siguiente
             </button>
@@ -462,17 +606,17 @@ function GestionOperadoresAdmin() {
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-sm p-4"
         >
-          <div className="bg-surface-container-lowest rounded-2xl w-full max-w-lg p-6 md:p-8 ambient-shadow border border-primary/10">
+          <div className="bg-surface-container-lowest rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 md:p-8 ambient-shadow border border-primary/10">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary mb-1">
-                  ALTA DE PERSONAL
+                  {editingOperator ? 'EDICIÓN DE PERSONAL' : 'ALTA DE PERSONAL'}
                 </p>
                 <h2
                   id="admin-op-modal-title"
                   className="font-serif text-2xl font-semibold text-on-surface"
                 >
-                  {editingId !== null ? 'Editar Operador' : 'Nuevo Operador'}
+                  {editingOperator ? 'Editar Operador' : 'Nuevo Operador'}
                 </h2>
               </div>
               <button
@@ -486,24 +630,51 @@ function GestionOperadoresAdmin() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label
-                  htmlFor="modal-op-name"
-                  className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1"
-                >
-                  Nombre Completo
-                </label>
-                <input
-                  id="modal-op-name"
-                  type="text"
-                  required
-                  placeholder="Ej. Alejandro Morales"
-                  value={formState.name}
-                  onChange={(e) =>
-                    setFormState((prev) => ({ ...prev, name: e.target.value }))
-                  }
-                  className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="modal-op-nombre"
+                    className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1"
+                  >
+                    Nombre
+                  </label>
+                  <input
+                    id="modal-op-nombre"
+                    type="text"
+                    required
+                    placeholder="Ej. Lucía"
+                    value={formState.nombre}
+                    onChange={(e) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        nombre: e.target.value,
+                      }))
+                    }
+                    className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="modal-op-apellido"
+                    className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1"
+                  >
+                    Apellido
+                  </label>
+                  <input
+                    id="modal-op-apellido"
+                    type="text"
+                    required
+                    placeholder="Ej. Fernández"
+                    value={formState.apellido}
+                    onChange={(e) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        apellido: e.target.value,
+                      }))
+                    }
+                    className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -518,7 +689,8 @@ function GestionOperadoresAdmin() {
                     id="modal-op-email"
                     type="email"
                     required
-                    placeholder="alejandro@hotelmortadela.com"
+                    disabled={Boolean(editingOperator)}
+                    placeholder="operador@hotelmortadela.com"
                     value={formState.email}
                     onChange={(e) =>
                       setFormState((prev) => ({
@@ -526,7 +698,7 @@ function GestionOperadoresAdmin() {
                         email: e.target.value,
                       }))
                     }
-                    className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface"
+                    className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -539,13 +711,12 @@ function GestionOperadoresAdmin() {
                   <input
                     id="modal-op-phone"
                     type="tel"
-                    required
-                    placeholder="+34 600 000 000"
-                    value={formState.phone}
+                    placeholder="+54 11 4321-0000"
+                    value={formState.telefono}
                     onChange={(e) =>
                       setFormState((prev) => ({
                         ...prev,
-                        phone: e.target.value,
+                        telefono: e.target.value,
                       }))
                     }
                     className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface"
@@ -553,30 +724,45 @@ function GestionOperadoresAdmin() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {!editingOperator ? (
                 <div>
                   <label
-                    htmlFor="modal-op-shift"
+                    htmlFor="modal-op-password"
                     className="block text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant mb-1"
                   >
-                    Turno
+                    Contraseña inicial (mín. 6 caracteres)
                   </label>
-                  <select
-                    id="modal-op-shift"
-                    value={formState.shift}
-                    onChange={(e) =>
-                      setFormState((prev) => ({
-                        ...prev,
-                        shift: e.target.value,
-                      }))
-                    }
-                    className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface cursor-pointer"
-                  >
-                    <option value="Mañana">Mañana</option>
-                    <option value="Tarde">Tarde</option>
-                    <option value="Noche">Noche</option>
-                  </select>
+                  <div className="relative">
+                    <input
+                      id="modal-op-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      placeholder="••••••••"
+                      value={formState.password}
+                      onChange={(e) =>
+                        setFormState((prev) => ({
+                          ...prev,
+                          password: e.target.value,
+                        }))
+                      }
+                      className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 pr-9 text-sm text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label="Alternar visibilidad de contraseña"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 text-on-surface-variant hover:text-primary cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
+              ) : (
                 <div>
                   <label
                     htmlFor="modal-op-status"
@@ -586,37 +772,111 @@ function GestionOperadoresAdmin() {
                   </label>
                   <select
                     id="modal-op-status"
-                    value={formState.status}
+                    value={formState.activo ? 'activo' : 'inactivo'}
                     onChange={(e) =>
                       setFormState((prev) => ({
                         ...prev,
-                        status: e.target.value,
+                        activo: e.target.value === 'activo',
                       }))
                     }
                     className="w-full bg-transparent border-0 border-b border-primary/20 focus:border-secondary focus:outline-none py-2 text-sm text-on-surface cursor-pointer"
                   >
-                    <option value="Activo">Activo</option>
-                    <option value="Inactivo">Inactivo</option>
+                    <option value="activo">Activo</option>
+                    <option value="inactivo">Inactivo</option>
                   </select>
                 </div>
-              </div>
+              )}
+
+              {formError && (
+                <p className="text-xs text-on-error-container bg-error-container/60 rounded-xl p-3">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-4">
                 <button
                   type="button"
                   onClick={closeModal}
+                  disabled={submitting}
                   className="px-6 py-2.5 rounded-full border border-secondary text-on-surface text-xs font-medium hover:bg-surface-container-low transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-7 py-2.5 rounded-full bg-primary text-on-primary text-xs font-medium hover:bg-secondary transition-colors cursor-pointer"
+                  disabled={submitting}
+                  className="px-7 py-2.5 rounded-full bg-primary text-on-primary text-xs font-medium hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  Guardar Operador
+                  {submitting ? 'Guardando...' : 'Guardar Operador'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmar eliminación */}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-op-delete-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-sm p-4"
+        >
+          <div className="bg-surface-container-lowest rounded-2xl w-full max-w-md p-6 ambient-shadow border border-primary/10 space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
+                  CONFIRMAR ELIMINACIÓN
+                </p>
+                <h2
+                  id="admin-op-delete-title"
+                  className="font-serif text-2xl font-semibold text-on-surface mt-0.5"
+                >
+                  ¿Eliminar a {getFullName(deleteTarget)}?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => !submitting && setDeleteTarget(null)}
+                aria-label="Cerrar modal"
+                className="p-2 rounded-full text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm text-on-surface-variant">
+              Se eliminará la cuenta de acceso de{' '}
+              <strong className="text-on-surface">{deleteTarget.email}</strong>.
+              Si preferís conservar el historial, podés editarlo y marcarlo como{' '}
+              <strong className="text-on-surface">Inactivo</strong>.
+            </p>
+
+            {deleteError && (
+              <p className="text-xs text-on-error-container bg-error-container/60 rounded-xl p-3">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={submitting}
+                className="px-5 py-2.5 rounded-full border border-outline-variant text-on-surface text-xs font-medium hover:bg-surface-container-low transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={submitting}
+                className="px-6 py-2.5 rounded-full bg-error text-on-error text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+              >
+                {submitting ? 'Eliminando...' : 'Confirmar eliminación'}
+              </button>
+            </div>
           </div>
         </div>
       )}

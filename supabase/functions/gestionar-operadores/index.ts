@@ -88,6 +88,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             nombre: b.nombre,
             apellido: b.apellido,
             telefono: b.telefono,
+            contrasena: b.password,
           },
         });
         if (error) return json({ error: error.message }, 400);

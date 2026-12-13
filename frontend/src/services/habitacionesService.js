@@ -121,6 +121,164 @@ export async function fetchFiltrosHabitaciones() {
 }
 
 /**
+ * Consulta paginada de habitaciones activas para el panel de administrador.
+ */
+export async function fetchHabitacionesAdmin({
+  busqueda = '',
+  tipo = 'all',
+  estado = 'all',
+  page = 1,
+  pageSize = 10,
+} = {}) {
+  const from = Math.max(0, (page - 1) * pageSize);
+  const to = from + pageSize - 1;
+
+  let query = supabase
+    .from('habitaciones')
+    .select(HABITACION_COLUMNS, { count: 'exact' })
+    .eq('activa', true)
+    .order('piso', { ascending: true })
+    .order('numero', { ascending: true })
+    .range(from, to);
+
+  if (tipo !== 'all') {
+    query = query.ilike('tipo', tipo);
+  }
+
+  if (estado !== 'all') {
+    query = query.eq('estado', estado);
+  }
+
+  const sanitizedSearch = busqueda.trim().replace(/[,%()]/g, '');
+  if (sanitizedSearch) {
+    query = query.or(
+      `numero.ilike.%${sanitizedSearch}%,nombre.ilike.%${sanitizedSearch}%,tipo.ilike.%${sanitizedSearch}%,descripcion.ilike.%${sanitizedSearch}%`
+    );
+  }
+
+  const { data, count, error } = await query;
+
+  if (error) {
+    throw new Error(
+      error.message || 'No se pudieron consultar las habitaciones.'
+    );
+  }
+
+  return {
+    data: data ?? [],
+    total: count ?? 0,
+  };
+}
+
+/**
+ * Crea una nueva habitación en public.habitaciones.
+ */
+export async function crearHabitacion({
+  numero,
+  nombre,
+  tipo,
+  descripcion,
+  capacidad,
+  precio_noche,
+  piso,
+  estado = 'abierta',
+}) {
+  const { data, error } = await supabase
+    .from('habitaciones')
+    .insert({
+      numero: String(numero).trim(),
+      nombre: String(nombre || tipo).trim(),
+      tipo: String(tipo).trim(),
+      descripcion: String(descripcion || '').trim(),
+      capacidad: Number(capacidad) || 1,
+      precio_noche: Number(precio_noche) || 0,
+      piso: Number(piso) || 1,
+      estado,
+      activa: true,
+    })
+    .select(HABITACION_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      error.message || 'No se pudo crear la habitación en la base de datos.'
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      'No tienes permisos o una sesión activa de administrador para crear habitaciones.'
+    );
+  }
+
+  return data;
+}
+
+/**
+ * Actualiza los datos de una habitación existente en public.habitaciones.
+ */
+export async function actualizarHabitacion(
+  id,
+  { numero, nombre, tipo, descripcion, capacidad, precio_noche, piso, estado }
+) {
+  const { data, error } = await supabase
+    .from('habitaciones')
+    .update({
+      numero: String(numero).trim(),
+      nombre: String(nombre || tipo).trim(),
+      tipo: String(tipo).trim(),
+      descripcion: String(descripcion || '').trim(),
+      capacidad: Number(capacidad) || 1,
+      precio_noche: Number(precio_noche) || 0,
+      piso: Number(piso) || 1,
+      estado,
+    })
+    .eq('id', id)
+    .select(HABITACION_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      error.message || 'No se pudo actualizar la habitación.'
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      'No tienes permisos o una sesión activa de administrador para editar habitaciones.'
+    );
+  }
+
+  return data;
+}
+
+/**
+ * Da de baja lógica (activa = false) una habitación para preservar el historial de reservas.
+ */
+export async function eliminarHabitacion(id) {
+  const { data, error } = await supabase
+    .from('habitaciones')
+    .update({ activa: false })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      error.message || 'No se pudo eliminar la habitación.'
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      'No tienes permisos o una sesión activa de administrador para eliminar habitaciones.'
+    );
+  }
+
+  return data;
+}
+
+/**
  * Obtiene el resumen de estados de todas las habitaciones activas.
  */
 export async function fetchResumenEstadosHabitaciones() {
@@ -137,6 +295,7 @@ export async function fetchResumenEstadosHabitaciones() {
 
   const rows = data ?? [];
   return {
+    total: rows.length,
     open: rows.filter((r) => r.estado === 'abierta').length,
     closed: rows.filter((r) => r.estado === 'cerrada').length,
     maintenance: rows.filter(
