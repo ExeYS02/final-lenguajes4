@@ -33,10 +33,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const mpAccessToken = Deno.env.get("MP_ACCESS_TOKEN");
-    const frontendUrl = (Deno.env.get("FRONTEND_URL") || "http://localhost:5173").replace(/\/+$/, "");
 
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse({ error: "Faltan variables de entorno de Supabase." }, 500);
@@ -154,11 +153,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     // 4. Crear preferencia en Checkout Pro de Mercado Pago
+    // Usamos el puente HTTPS mp-retorno para que Mercado Pago muestre el botón
+    // "Volver al sitio" (sin auto_return) incluso cuando FRONTEND_URL es localhost.
     const codigoParam = encodeURIComponent(reserva.codigo);
+    const retornoBase = `${supabaseUrl}/functions/v1/mp-retorno`;
     const backUrls = {
-      success: `${frontendUrl}/usuario/reservar?mp_status=approved&codigo=${codigoParam}`,
-      pending: `${frontendUrl}/usuario/reservar?mp_status=pending&codigo=${codigoParam}`,
-      failure: `${frontendUrl}/usuario/reservar?mp_status=failure&codigo=${codigoParam}`,
+      success: `${retornoBase}?mp_status=approved&codigo=${codigoParam}`,
+      pending: `${retornoBase}?mp_status=pending&codigo=${codigoParam}`,
+      failure: `${retornoBase}?mp_status=failure&codigo=${codigoParam}`,
     };
 
     const mpBody: Record<string, unknown> = {
@@ -171,11 +173,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       back_urls: backUrls,
       notification_url: `${supabaseUrl}/functions/v1/webhook-mp`,
     };
-
-    // Mercado Pago rechaza auto_return cuando back_urls.success usa http://localhost
-    if (frontendUrl.startsWith("https://")) {
-      mpBody.auto_return = "approved";
-    }
 
     const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",

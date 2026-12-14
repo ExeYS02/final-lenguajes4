@@ -23,7 +23,7 @@ export const CONSULTA_FILTER_CHIPS = [
 ];
 
 const CONSULTA_SELECT =
-  'id, usuario_id, reserva_id, nombre, email, asunto, mensaje, estado, created_at, reservas(codigo), respuestas_consulta(id, mensaje, operador_id, fecha_envio, perfiles(nombre, apellido))';
+  'id, usuario_id, reserva_id, nombre, email, asunto, mensaje, estado, created_at, reservas(codigo), respuestas_consulta(id, mensaje, operador_id, fecha_envio, enviado_por_correo, perfiles(nombre, apellido))';
 
 /**
  * Consulta mensajes de huéspedes en Supabase aplicando filtro por estado y búsqueda textual.
@@ -122,7 +122,34 @@ export async function responderConsulta({ consultaId, mensaje }) {
     .eq('id', consultaId)
     .neq('estado', 'respondida');
 
-  return inserted;
+  // Enviar notificación al correo del huésped vía Edge Function enviar-respuesta-mail
+  // (no bloquea ni revierte el guardado ya realizado en la base de datos)
+  let emailEnviado = false;
+  let emailAviso = '';
+  try {
+    const { data: mailData, error: mailError } =
+      await supabase.functions.invoke('enviar-respuesta-mail', {
+        body: { respuestaId: inserted.id },
+      });
+
+    if (!mailError && mailData?.ok) {
+      emailEnviado = true;
+    } else if (mailData?.message) {
+      emailAviso = mailData.message;
+    } else if (mailError) {
+      emailAviso =
+        'La respuesta se guardó en la base, pero no se pudo enviar el correo (verifique el despliegue de enviar-respuesta-mail y los secretos GMAIL_USER / GMAIL_PASS).';
+    }
+  } catch {
+    emailAviso =
+      'La respuesta se guardó en la base, pero la función de correo aún no está disponible.';
+  }
+
+  return {
+    ...inserted,
+    emailEnviado,
+    emailAviso,
+  };
 }
 
 /**

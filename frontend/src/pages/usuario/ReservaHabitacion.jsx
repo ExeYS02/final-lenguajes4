@@ -7,14 +7,17 @@ import {
   Banknote,
   BedDouble,
   Building2,
+  CalendarCheck2,
   CalendarDays,
   CheckCircle2,
   DoorClosed,
   ExternalLink,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   Users,
   Wallet,
   X,
@@ -29,10 +32,35 @@ import {
 import { useAuth } from '../../context/useAuth';
 import {
   buscarOpcionesReserva,
+  cancelarReservaPropia,
   crearReservaConServicios,
+  fetchMisReservasDetalladas,
   fetchServiciosDisponibles,
   iniciarPagoMercadoPago,
 } from '../../services/usuarioService';
+
+const RESERVA_ESTADO_META = {
+  confirmada: {
+    label: 'Confirmada',
+    className: 'bg-primary text-on-primary',
+  },
+  pendiente: {
+    label: 'Pendiente de pago',
+    className: 'bg-amber-100 text-amber-900 border border-amber-300/70',
+  },
+  finalizada: {
+    label: 'Finalizada',
+    className: 'bg-secondary-container text-on-secondary-container',
+  },
+  cancelada: {
+    label: 'Cancelada',
+    className: 'bg-error-container text-on-error-container',
+  },
+  liberada: {
+    label: 'Liberada',
+    className: 'bg-secondary-fixed text-on-secondary-fixed',
+  },
+};
 
 function getISODateOffset(daysOffset = 0) {
   const date = new Date();
@@ -73,10 +101,33 @@ function formatReadableDate(iso) {
   });
 }
 
+function formatDateTime(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 function ReservaHabitacion() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+
+  // Retorno desde Mercado Pago (?mp_status=approved|pending|failure&codigo=HM-XXXX&tab=mis-reservas)
+  const mpReturnStatus = searchParams.get('mp_status');
+  const mpReturnCodigo = searchParams.get('codigo');
+
+  // Switch de modo: 'nueva' | 'mis-reservas'
+  const [activeView, setActiveView] = useState(() =>
+    searchParams.get('tab') === 'mis-reservas' ||
+    Boolean(searchParams.get('mp_status'))
+      ? 'mis-reservas'
+      : 'nueva'
+  );
 
   const initialDbTipo = useMemo(() => {
     const incoming =
@@ -110,10 +161,16 @@ function ReservaHabitacion() {
   const [processingBooking, setProcessingBooking] = useState(false);
   const [modalError, setModalError] = useState('');
 
-  // Retorno desde Mercado Pago (?mp_status=approved|pending|failure&codigo=HM-XXXX)
-  const mpReturnStatus = searchParams.get('mp_status');
-  const mpReturnCodigo = searchParams.get('codigo');
+  // Estado de la vista "Ver mis reservas"
+  const [misReservas, setMisReservas] = useState([]);
+  const [loadingReservas, setLoadingReservas] = useState(true);
+  const [reservasError, setReservasError] = useState('');
+  const [reservasRefreshTick, setReservasRefreshTick] = useState(0);
+  const [confirmCancelId, setConfirmCancelId] = useState(null);
+  const [actionReservaId, setActionReservaId] = useState(null);
+  const [actionFeedback, setActionFeedback] = useState(null);
 
+  // Cargar servicios disponibles desde Supabase
   useEffect(() => {
     let cancelled = false;
 
@@ -153,6 +210,38 @@ function ReservaHabitacion() {
       cancelled = true;
     };
   }, []);
+
+  // Cargar reservas propias del usuario autenticado
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let cancelled = false;
+
+    async function loadMyReservations() {
+      await Promise.resolve();
+      if (cancelled) return;
+      setLoadingReservas(true);
+      setReservasError('');
+      try {
+        const rows = await fetchMisReservasDetalladas(user.id);
+        if (!cancelled) setMisReservas(rows);
+      } catch (err) {
+        if (!cancelled) {
+          setReservasError(
+            err instanceof Error
+              ? err.message
+              : 'No pudimos cargar sus reservas.'
+          );
+        }
+      } finally {
+        if (!cancelled) setLoadingReservas(false);
+      }
+    }
+
+    loadMyReservations();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, reservasRefreshTick]);
 
   useEffect(() => {
     if (!modalState) return undefined;
@@ -238,7 +327,11 @@ function ReservaHabitacion() {
         'La fecha de egreso debe ser posterior a la fecha de ingreso.';
     }
 
-    if (!Number.isInteger(parsedGuests) || parsedGuests < 1 || parsedGuests > 10) {
+    if (
+      !Number.isInteger(parsedGuests) ||
+      parsedGuests < 1 ||
+      parsedGuests > 10
+    ) {
       errors.guestCount =
         'Ingrese una cantidad válida de personas (entre 1 y 10).';
     }
@@ -319,6 +412,8 @@ function ReservaHabitacion() {
         serviciosSeleccionados: modalState.services,
       });
 
+      setReservasRefreshTick((prev) => prev + 1);
+
       if (paymentMethod === 'efectivo') {
         setModalState((prev) =>
           prev
@@ -353,7 +448,6 @@ function ReservaHabitacion() {
           window.location.assign(mpResult.checkoutUrl);
         }, 1400);
       } catch (mpErr) {
-        // La reserva YA quedó registrada en estado 'pendiente' con su código HM-XXXX
         setModalState((prev) =>
           prev
             ? {
@@ -379,13 +473,63 @@ function ReservaHabitacion() {
     }
   };
 
-  const handleCloseModal = () => {
+  const handleCloseModal = ({ goToMyReservations = false } = {}) => {
     if (processingBooking) return;
     if (modalState?.step === 'confirmed') {
       setAddedServices([]);
     }
     setModalState(null);
     setModalError('');
+    if (goToMyReservations) {
+      setActiveView('mis-reservas');
+      setReservasRefreshTick((prev) => prev + 1);
+    }
+  };
+
+  // Acciones en "Ver mis reservas": cancelar pendiente o pagar pendiente con MP
+  const handleCancelPendingReservation = async (reserva) => {
+    if (!user?.id) return;
+    setActionReservaId(reserva.id);
+    setActionFeedback(null);
+
+    try {
+      await cancelarReservaPropia({ reservaId: reserva.id, userId: user.id });
+      setConfirmCancelId(null);
+      setActionFeedback({
+        type: 'success',
+        message: `La reserva ${reserva.codigo} fue cancelada correctamente.`,
+      });
+      setReservasRefreshTick((prev) => prev + 1);
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No pudimos cancelar la reserva.',
+      });
+    } finally {
+      setActionReservaId(null);
+    }
+  };
+
+  const handlePayPendingWithMP = async (reserva) => {
+    setActionReservaId(reserva.id);
+    setActionFeedback(null);
+
+    try {
+      const mpResult = await iniciarPagoMercadoPago({ reservaId: reserva.id });
+      window.location.assign(mpResult.checkoutUrl);
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo iniciar el pago en Mercado Pago.',
+      });
+      setActionReservaId(null);
+    }
   };
 
   const computeCombinedTotals = (option, nights, dailySrvSum) => {
@@ -397,19 +541,72 @@ function ReservaHabitacion() {
 
   return (
     <div className="space-y-8">
-      {/* Cabecera */}
-      <section className="space-y-2">
-        <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
-          PORTAL DE HUÉSPEDES · HAUTE HOSPITALITY
-        </p>
-        <h1 className="font-serif text-3xl md:text-4xl font-normal text-on-surface tracking-tight">
-          Reserva de Habitación
-        </h1>
-        <p className="text-sm text-on-surface-variant max-w-2xl leading-relaxed">
-          Seleccione las fechas de su viaje, el tipo de habitación, la cantidad
-          de personas y los servicios exclusivos que desee incluir por día.
-          Todas las tarifas están expresadas en pesos argentinos (ARS).
-        </p>
+      {/* Cabecera + Switch Nueva Reserva / Ver mis reservas */}
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div className="space-y-2">
+          <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary">
+            PORTAL DE HUÉSPEDES · HAUTE HOSPITALITY
+          </p>
+          <h1 className="font-serif text-3xl md:text-4xl font-normal text-on-surface tracking-tight">
+            {activeView === 'nueva' ? 'Reserva de Habitación' : 'Mis Reservas'}
+          </h1>
+          <p className="text-sm text-on-surface-variant max-w-2xl leading-relaxed">
+            {activeView === 'nueva'
+              ? 'Seleccione las fechas de su viaje, el tipo de habitación, la cantidad de personas y los servicios exclusivos que desee incluir por día. Todas las tarifas están expresadas en pesos argentinos (ARS).'
+              : 'Consulte el estado actualizado de sus estadías, el piso y número de habitación asignados, los servicios contratados y su resumen de pagos en ARS.'}
+          </p>
+        </div>
+
+        {/* Switch estilizado */}
+        <div
+          role="tablist"
+          aria-label="Modo de sección de reservas"
+          className="inline-flex rounded-full p-1 bg-surface-container-low border border-outline-variant/40 self-start lg:self-auto shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'nueva'}
+            onClick={() => setActiveView('nueva')}
+            className={`px-5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+              activeView === 'nueva'
+                ? 'bg-primary text-on-primary shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Nueva Reserva</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'mis-reservas'}
+            onClick={() => {
+              setActiveView('mis-reservas');
+              setReservasRefreshTick((prev) => prev + 1);
+            }}
+            className={`px-5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+              activeView === 'mis-reservas'
+                ? 'bg-primary text-on-primary shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <CalendarCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Ver mis reservas</span>
+            {misReservas.length > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeView === 'mis-reservas'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-secondary-fixed text-on-secondary-fixed'
+                }`}
+              >
+                {misReservas.length}
+              </span>
+            )}
+          </button>
+        </div>
       </section>
 
       {/* Banner de retorno desde Mercado Pago */}
@@ -441,11 +638,11 @@ function ReservaHabitacion() {
               </p>
               <p className="opacity-90 leading-relaxed">
                 {mpReturnStatus === 'approved' &&
-                  'Su pago fue recibido y su reserva quedará confirmada automáticamente en nuestro sistema.'}
+                  'Su pago fue recibido y su reserva quedó confirmada en nuestro sistema. Puede verificar el detalle debajo.'}
                 {mpReturnStatus === 'pending' &&
                   'Su reserva permanece registrada en estado pendiente hasta que Mercado Pago acredite el cobro.'}
                 {mpReturnStatus === 'failure' &&
-                  'Su reserva quedó registrada en estado pendiente. Puede abonarla en recepción o realizar una nueva consulta.'}
+                  'Su reserva quedó registrada en estado pendiente. Puede abonarla en recepción o reintentar desde "Ver mis reservas".'}
               </p>
             </div>
           </div>
@@ -460,273 +657,575 @@ function ReservaHabitacion() {
         </div>
       )}
 
-      {/* Error general */}
-      {pageError && (
-        <div
-          role="alert"
-          className="p-4 rounded-2xl bg-error-container/70 text-on-error-container border border-error/30 flex items-center justify-between gap-3 text-xs sm:text-sm"
-        >
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{pageError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPageError('')}
-            aria-label="Cerrar error"
-            className="opacity-70 hover:opacity-100 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Tarjeta Principal de Reserva */}
-      <section className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-6 md:p-10 ambient-shadow">
-        <form
-          noValidate
-          onSubmit={handleConsultAvailability}
-          className="flex flex-col gap-10"
-        >
-          {/* a) Fechas de ingreso y egreso (mismo calendario ornamentado de la Home) */}
-          <div className="flex flex-col gap-5">
-            <div className="border-b border-outline-variant/30 pb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-2xl font-semibold text-on-surface">
-                Seleccionar fechas de ingreso y egreso
-              </h2>
-              {selectedNights > 0 && (
-                <span className="text-xs font-semibold text-secondary bg-secondary-fixed/50 px-3 py-1 rounded-full">
-                  {selectedNights} {selectedNights === 1 ? 'noche' : 'noches'}
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <DatePickerInput
-                id="user-checkin-date"
-                label="Fecha de ingreso"
-                value={checkIn}
-                onChange={handleCheckInChange}
-                minDate={todayISO}
-                iconType="calendar"
-                popoverDirection="down"
-                variant="boxed"
-              />
-
-              <DatePickerInput
-                id="user-checkout-date"
-                label="Fecha de egreso"
-                value={checkOut}
-                onChange={handleCheckOutChange}
-                minDate={minCheckOutISO}
-                iconType="checkout"
-                popoverDirection="down"
-                variant="boxed"
-              />
-            </div>
-
-            {formErrors.dates && (
-              <p className="text-xs text-error font-medium">
-                {formErrors.dates}
-              </p>
-            )}
-          </div>
-
-          {/* b) Seleccionar habitación (1 habitación por reserva) */}
-          <div className="flex flex-col gap-5">
-            <div className="border-b border-outline-variant/30 pb-2.5">
-              <h2 className="font-serif text-2xl font-semibold text-on-surface">
-                Seleccionar habitación
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-              <div className="md:col-span-8 flex flex-col gap-1.5">
-                <label
-                  htmlFor="user-room-type"
-                  className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
-                >
-                  Tipo de habitación
-                </label>
-                <select
-                  id="user-room-type"
-                  value={selectedRoomDbTipo}
-                  onChange={(e) => setSelectedRoomDbTipo(e.target.value)}
-                  className="w-full bg-surface-container-low/40 border-0 border-b border-outline-variant focus:border-secondary focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface cursor-pointer"
-                >
-                  {ROOM_CATEGORIES.map((room) => (
-                    <option key={room.id} value={room.dbTipo}>
-                      {room.name} ({room.capacityLabel})
-                    </option>
-                  ))}
-                </select>
+      {/* ================================================================= */}
+      {/* VISTA 1: NUEVA RESERVA                                            */}
+      {/* ================================================================= */}
+      {activeView === 'nueva' ? (
+        <>
+          {pageError && (
+            <div
+              role="alert"
+              className="p-4 rounded-2xl bg-error-container/70 text-on-error-container border border-error/30 flex items-center justify-between gap-3 text-xs sm:text-sm"
+            >
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{pageError}</span>
               </div>
+              <button
+                type="button"
+                onClick={() => setPageError('')}
+                aria-label="Cerrar error"
+                className="opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-              <div className="md:col-span-4 flex flex-col gap-1.5">
-                <label
-                  htmlFor="user-guest-count"
-                  className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
-                >
-                  Cantidad de Personas
-                </label>
-                <input
-                  id="user-guest-count"
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={guestCount}
-                  onChange={(e) => {
-                    setGuestCount(e.target.value);
-                    setFormErrors((prev) => ({
-                      ...prev,
-                      guestCount: undefined,
-                    }));
-                  }}
-                  className={`w-full bg-surface-container-low/40 border-0 border-b focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface ${
-                    formErrors.guestCount
-                      ? 'border-error'
-                      : 'border-outline-variant focus:border-secondary'
-                  }`}
-                />
-                {formErrors.guestCount && (
+          {/* Tarjeta Principal de Reserva */}
+          <section className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-6 md:p-10 ambient-shadow">
+            <form
+              noValidate
+              onSubmit={handleConsultAvailability}
+              className="flex flex-col gap-10"
+            >
+              {/* a) Fechas de ingreso y egreso */}
+              <div className="flex flex-col gap-5">
+                <div className="border-b border-outline-variant/30 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-serif text-2xl font-semibold text-on-surface">
+                    Seleccionar fechas de ingreso y egreso
+                  </h2>
+                  {selectedNights > 0 && (
+                    <span className="text-xs font-semibold text-secondary bg-secondary-fixed/50 px-3 py-1 rounded-full">
+                      {selectedNights}{' '}
+                      {selectedNights === 1 ? 'noche' : 'noches'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <DatePickerInput
+                    id="user-checkin-date"
+                    label="Fecha de ingreso"
+                    value={checkIn}
+                    onChange={handleCheckInChange}
+                    minDate={todayISO}
+                    iconType="calendar"
+                    popoverDirection="down"
+                    variant="boxed"
+                  />
+
+                  <DatePickerInput
+                    id="user-checkout-date"
+                    label="Fecha de egreso"
+                    value={checkOut}
+                    onChange={handleCheckOutChange}
+                    minDate={minCheckOutISO}
+                    iconType="checkout"
+                    popoverDirection="down"
+                    variant="boxed"
+                  />
+                </div>
+
+                {formErrors.dates && (
                   <p className="text-xs text-error font-medium">
-                    {formErrors.guestCount}
+                    {formErrors.dates}
                   </p>
                 )}
               </div>
-            </div>
-          </div>
 
-          {/* c) Seleccionar servicios (4 servicios de la Home, sin duplicados en el select) */}
-          <div className="flex flex-col gap-5">
-            <div className="border-b border-outline-variant/30 pb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-2xl font-semibold text-on-surface">
-                Seleccionar servicios
-              </h2>
-              <span className="text-xs text-on-surface-variant">
-                Opcionales · Se abonan por día de estadía
-              </span>
-            </div>
-
-            {servicesWarning && (
-              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
-                {servicesWarning}
-              </p>
-            )}
-
-            {loadingServices ? (
-              <div className="flex items-center gap-2 text-xs text-on-surface-variant py-2">
-                <Loader2 className="w-4 h-4 animate-spin text-secondary" />
-                <span>Cargando servicios disponibles...</span>
-              </div>
-            ) : availableServices.length > 0 ? (
-              <div className="space-y-4">
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="user-hotel-service"
-                    className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
-                  >
-                    Servicios exclusivos disponibles
-                  </label>
-                  <select
-                    id="user-hotel-service"
-                    value={effectiveSelectedServiceId}
-                    onChange={(e) => setSelectedServiceId(e.target.value)}
-                    className="w-full bg-surface-container-low/40 border-0 border-b border-outline-variant focus:border-secondary focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface cursor-pointer"
-                  >
-                    {availableServices.map((srv) => (
-                      <option key={srv.id} value={srv.id}>
-                        {srv.nombre} — {formatARS(srv.precio)} / día
-                      </option>
-                    ))}
-                  </select>
+              {/* b) Seleccionar habitación (1 habitación por reserva) */}
+              <div className="flex flex-col gap-5">
+                <div className="border-b border-outline-variant/30 pb-2.5">
+                  <h2 className="font-serif text-2xl font-semibold text-on-surface">
+                    Seleccionar habitación
+                  </h2>
                 </div>
 
-                <div>
-                  <button
-                    type="button"
-                    onClick={handleAddService}
-                    className="inline-flex items-center gap-2 rounded-full border border-secondary px-5 py-2.5 text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
-                  >
-                    <Plus
-                      className="w-4 h-4 text-secondary"
-                      aria-hidden="true"
-                    />
-                    <span>Agregar servicio</span>
-                  </button>
-                </div>
-              </div>
-            ) : servicesCatalog.length > 0 ? (
-              <p className="text-xs font-medium text-secondary bg-secondary-fixed/40 border border-brand-gold/30 rounded-xl px-4 py-3 inline-flex items-center gap-2 self-start">
-                <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Ya seleccionaste todos los servicios disponibles.</span>
-              </p>
-            ) : null}
-
-            {/* Chips de servicios seleccionados */}
-            {addedServices.length > 0 && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap gap-2">
-                  {addedServices.map((srv) => (
-                    <div
-                      key={srv.id}
-                      className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface"
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                  <div className="md:col-span-8 flex flex-col gap-1.5">
+                    <label
+                      htmlFor="user-room-type"
+                      className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
                     >
-                      <span className="font-medium">{srv.nombre}</span>
-                      <span className="text-secondary font-semibold">
-                        +{formatARS(srv.precio)}/día
-                      </span>
+                      Tipo de habitación
+                    </label>
+                    <select
+                      id="user-room-type"
+                      value={selectedRoomDbTipo}
+                      onChange={(e) => setSelectedRoomDbTipo(e.target.value)}
+                      className="w-full bg-surface-container-low/40 border-0 border-b border-outline-variant focus:border-secondary focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface cursor-pointer"
+                    >
+                      {ROOM_CATEGORIES.map((room) => (
+                        <option key={room.id} value={room.dbTipo}>
+                          {room.name} ({room.capacityLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-4 flex flex-col gap-1.5">
+                    <label
+                      htmlFor="user-guest-count"
+                      className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
+                    >
+                      Cantidad de Personas
+                    </label>
+                    <input
+                      id="user-guest-count"
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={guestCount}
+                      onChange={(e) => {
+                        setGuestCount(e.target.value);
+                        setFormErrors((prev) => ({
+                          ...prev,
+                          guestCount: undefined,
+                        }));
+                      }}
+                      className={`w-full bg-surface-container-low/40 border-0 border-b focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface ${
+                        formErrors.guestCount
+                          ? 'border-error'
+                          : 'border-outline-variant focus:border-secondary'
+                      }`}
+                    />
+                    {formErrors.guestCount && (
+                      <p className="text-xs text-error font-medium">
+                        {formErrors.guestCount}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* c) Seleccionar servicios */}
+              <div className="flex flex-col gap-5">
+                <div className="border-b border-outline-variant/30 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-serif text-2xl font-semibold text-on-surface">
+                    Seleccionar servicios
+                  </h2>
+                  <span className="text-xs text-on-surface-variant">
+                    Opcionales · Se abonan por día de estadía
+                  </span>
+                </div>
+
+                {servicesWarning && (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+                    {servicesWarning}
+                  </p>
+                )}
+
+                {loadingServices ? (
+                  <div className="flex items-center gap-2 text-xs text-on-surface-variant py-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-secondary" />
+                    <span>Cargando servicios disponibles...</span>
+                  </div>
+                ) : availableServices.length > 0 ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="user-hotel-service"
+                        className="text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant"
+                      >
+                        Servicios exclusivos disponibles
+                      </label>
+                      <select
+                        id="user-hotel-service"
+                        value={effectiveSelectedServiceId}
+                        onChange={(e) => setSelectedServiceId(e.target.value)}
+                        className="w-full bg-surface-container-low/40 border-0 border-b border-outline-variant focus:border-secondary focus:outline-none py-2.5 px-3 rounded-t-lg text-sm text-on-surface cursor-pointer"
+                      >
+                        {availableServices.map((srv) => (
+                          <option key={srv.id} value={srv.id}>
+                            {srv.nombre} — {formatARS(srv.precio)} / día
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
                       <button
                         type="button"
-                        onClick={() => handleRemoveService(srv.id)}
-                        aria-label={`Quitar ${srv.nombre}`}
-                        className="text-on-surface-variant hover:text-error flex items-center cursor-pointer"
+                        onClick={handleAddService}
+                        className="inline-flex items-center gap-2 rounded-full border border-secondary px-5 py-2.5 text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <Plus
+                          className="w-4 h-4 text-secondary"
+                          aria-hidden="true"
+                        />
+                        <span>Agregar servicio</span>
                       </button>
                     </div>
-                  ))}
-                </div>
-                {selectedNights > 0 && (
-                  <p className="text-xs text-on-surface-variant">
-                    Adicional por servicios:{' '}
-                    <strong className="text-on-surface">
-                      {formatARS(dailyServicesTotal)} / día
-                    </strong>{' '}
-                    ({formatARS(dailyServicesTotal * selectedNights)} por{' '}
-                    {selectedNights}{' '}
-                    {selectedNights === 1 ? 'noche' : 'noches'}).
+                  </div>
+                ) : servicesCatalog.length > 0 ? (
+                  <p className="text-xs font-medium text-secondary bg-secondary-fixed/40 border border-brand-gold/30 rounded-xl px-4 py-3 inline-flex items-center gap-2 self-start">
+                    <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Ya seleccionaste todos los servicios disponibles.</span>
                   </p>
+                ) : null}
+
+                {addedServices.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-2">
+                      {addedServices.map((srv) => (
+                        <div
+                          key={srv.id}
+                          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/50 text-xs text-on-surface"
+                        >
+                          <span className="font-medium">{srv.nombre}</span>
+                          <span className="text-secondary font-semibold">
+                            +{formatARS(srv.precio)}/día
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveService(srv.id)}
+                            aria-label={`Quitar ${srv.nombre}`}
+                            className="text-on-surface-variant hover:text-error flex items-center cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    {selectedNights > 0 && (
+                      <p className="text-xs text-on-surface-variant">
+                        Adicional por servicios:{' '}
+                        <strong className="text-on-surface">
+                          {formatARS(dailyServicesTotal)} / día
+                        </strong>{' '}
+                        ({formatARS(dailyServicesTotal * selectedNights)} por{' '}
+                        {selectedNights}{' '}
+                        {selectedNights === 1 ? 'noche' : 'noches'}).
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
 
-          {/* Acción Principal */}
-          <div className="pt-5 border-t border-outline-variant/30 flex items-center justify-end">
+              {/* Acción Principal */}
+              <div className="pt-5 border-t border-outline-variant/30 flex items-center justify-end">
+                <button
+                  type="submit"
+                  disabled={consulting}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary text-on-primary px-8 py-3 text-xs uppercase tracking-[0.16em] font-semibold hover:bg-secondary transition-colors shadow-sm cursor-pointer disabled:opacity-60"
+                >
+                  {consulting ? (
+                    <>
+                      <Loader2
+                        className="w-4 h-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Consultando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Consultar</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </section>
+        </>
+      ) : (
+        /* ================================================================= */
+        /* VISTA 2: VER MIS RESERVAS                                         */
+        /* ================================================================= */
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-on-surface-variant">
+              {loadingReservas
+                ? 'Sincronizando sus reservas...'
+                : `${misReservas.length} ${misReservas.length === 1 ? 'reserva registrada' : 'reservas registradas'}`}
+            </p>
             <button
-              type="submit"
-              disabled={consulting}
-              className="inline-flex items-center gap-2 rounded-full bg-primary text-on-primary px-8 py-3 text-xs uppercase tracking-[0.16em] font-semibold hover:bg-secondary transition-colors shadow-sm cursor-pointer disabled:opacity-60"
+              type="button"
+              disabled={loadingReservas}
+              onClick={() => setReservasRefreshTick((prev) => prev + 1)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-xs font-medium text-primary hover:border-secondary hover:text-secondary transition-colors cursor-pointer disabled:opacity-60"
             >
-              {consulting ? (
-                <>
-                  <Loader2
-                    className="w-4 h-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                  <span>Consultando...</span>
-                </>
-              ) : (
-                <>
-                  <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Consultar</span>
-                </>
-              )}
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loadingReservas ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Actualizar</span>
             </button>
           </div>
-        </form>
-      </section>
+
+          {actionFeedback && (
+            <div
+              role="status"
+              className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
+                actionFeedback.type === 'success'
+                  ? 'bg-secondary-fixed/50 text-on-secondary-fixed border-brand-gold/40'
+                  : 'bg-error-container/70 text-on-error-container border-error/30'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                {actionFeedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{actionFeedback.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionFeedback(null)}
+                aria-label="Cerrar aviso"
+                className="opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {reservasError && (
+            <div
+              role="alert"
+              className="p-4 rounded-2xl bg-error-container/70 text-on-error-container border border-error/30 flex items-center gap-2.5 text-xs sm:text-sm"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{reservasError}</span>
+            </div>
+          )}
+
+          {loadingReservas && misReservas.length === 0 ? (
+            <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-12 text-center space-y-3">
+              <Loader2 className="w-6 h-6 animate-spin text-secondary mx-auto" />
+              <p className="text-xs text-on-surface-variant">
+                Cargando historial de reservas...
+              </p>
+            </div>
+          ) : misReservas.length === 0 ? (
+            <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-10 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-surface-container-low text-secondary flex items-center justify-center mx-auto">
+                <CalendarDays className="w-6 h-6" />
+              </div>
+              <div className="space-y-1 max-w-md mx-auto">
+                <h2 className="font-serif text-2xl text-primary">
+                  Aún no tiene reservas registradas
+                </h2>
+                <p className="text-xs sm:text-sm text-on-surface-variant">
+                  Cuando realice una reserva, podrá consultar aquí su código,
+                  ubicación de habitación, servicios y estado del pago.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('nueva')}
+                className="inline-flex items-center gap-2 rounded-full bg-primary text-on-primary hover:bg-secondary px-6 py-2.5 text-xs uppercase tracking-[0.14em] font-semibold transition-colors cursor-pointer"
+              >
+                <span>Hacer mi primera reserva</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {misReservas.map((res) => {
+                const statusMeta = RESERVA_ESTADO_META[res.estado] || {
+                  label: res.estado,
+                  className: 'bg-surface-container text-on-surface',
+                };
+                const isHighlighted =
+                  Boolean(mpReturnCodigo) &&
+                  res.codigo.toUpperCase() === mpReturnCodigo.toUpperCase();
+                const isBusy = actionReservaId === res.id;
+
+                return (
+                  <article
+                    key={res.id}
+                    className={`bg-surface-container-lowest rounded-2xl border p-6 ambient-shadow space-y-5 transition-all ${
+                      isHighlighted
+                        ? 'border-secondary ring-2 ring-secondary/30'
+                        : 'border-outline-variant/40'
+                    }`}
+                  >
+                    {/* Cabecera de la reserva */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-outline-variant/30">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="text-xs uppercase tracking-[0.18em] font-bold text-secondary">
+                            {res.codigo}
+                          </span>
+                          <span
+                            className={`px-3 py-0.5 rounded-full text-[10px] uppercase tracking-[0.14em] font-semibold ${statusMeta.className}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <h3 className="font-serif text-2xl text-primary">
+                          {res.habitacionTipo}
+                          {res.habitacionNombre
+                            ? ` · ${res.habitacionNombre}`
+                            : ''}
+                        </h3>
+                        <p className="text-xs text-on-surface-variant">
+                          Registrada el {formatDateTime(res.createdAt)}
+                        </p>
+                      </div>
+
+                      {/* Destaque de Piso y Número de Habitación */}
+                      <div className="flex items-center gap-2.5 bg-brand-charcoal text-white px-4 py-2.5 rounded-xl border border-brand-gold/40">
+                        <div className="text-center pr-3 border-r border-white/15">
+                          <span className="block text-[9px] uppercase tracking-wider text-stone-300">
+                            Piso
+                          </span>
+                          <span className="font-serif text-xl font-semibold leading-none">
+                            {res.habitacionPiso}
+                          </span>
+                        </div>
+                        <div className="text-center pl-1">
+                          <span className="block text-[9px] uppercase tracking-wider text-stone-300">
+                            Habitación
+                          </span>
+                          <span className="font-serif text-xl font-semibold text-brand-gold leading-none">
+                            N° {res.habitacionNumero}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Datos de fechas, huéspedes y montos */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
+                      <div className="bg-surface-container-low/60 rounded-xl p-3.5 space-y-1">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-1.5">
+                          <CalendarDays className="w-3.5 h-3.5 text-secondary" />
+                          Estadía
+                        </span>
+                        <p className="font-semibold text-on-surface">
+                          {formatReadableDate(res.fechaIngreso)} →{' '}
+                          {formatReadableDate(res.fechaEgreso)}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          {res.noches} {res.noches === 1 ? 'noche' : 'noches'} ·{' '}
+                          {res.cantHuespedes}{' '}
+                          {res.cantHuespedes === 1 ? 'persona' : 'personas'}
+                        </p>
+                      </div>
+
+                      <div className="bg-surface-container-low/60 rounded-xl p-3.5 space-y-1">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-on-surface-variant">
+                          Total de Reserva
+                        </span>
+                        <p className="font-serif text-xl font-semibold text-primary">
+                          {formatARS(res.total)}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          Alojamiento: {formatARS(res.totalHabitacion)}
+                        </p>
+                      </div>
+
+                      <div className="bg-surface-container-low/60 rounded-xl p-3.5 space-y-1">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-on-surface-variant">
+                          Estado de Pago
+                        </span>
+                        <p className="font-semibold text-secondary">
+                          Abonado: {formatARS(res.totalAbonado)}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          {res.saldoPendiente > 0
+                            ? `Saldo pendiente: ${formatARS(res.saldoPendiente)}`
+                            : 'Totalmente abonada'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Servicios contratados */}
+                    {res.servicios.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[10px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant">
+                          Servicios incluidos
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {res.servicios.map((srv) => (
+                            <span
+                              key={srv.id}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface"
+                            >
+                              <Sparkles className="w-3 h-3 text-secondary" />
+                              <span>{srv.nombre}</span>
+                              <span className="text-on-surface-variant">
+                                ({srv.cantidad}{' '}
+                                {srv.cantidad === 1 ? 'día' : 'días'} ·{' '}
+                                {formatARS(srv.subtotal)})
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Acciones solo para reservas en estado pendiente */}
+                    {res.estado === 'pendiente' && (
+                      <div className="pt-4 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-on-surface-variant">
+                          Puede abonarla en efectivo en recepción o completarla
+                          ahora online con Mercado Pago.
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handlePayPendingWithMP(res)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-secondary text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            {isBusy && confirmCancelId !== res.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Wallet className="w-3.5 h-3.5" />
+                            )}
+                            <span>Pagar con Mercado Pago</span>
+                          </button>
+
+                          {confirmCancelId === res.id ? (
+                            <div className="inline-flex items-center gap-2 bg-error-container/50 border border-error/30 rounded-full px-3 py-1.5 text-xs">
+                              <span className="font-medium text-on-error-container">
+                                ¿Cancelar?
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleCancelPendingReservation(res)
+                                }
+                                className="font-bold text-error hover:underline cursor-pointer disabled:opacity-50"
+                              >
+                                {isBusy ? 'Cancelando...' : 'Sí'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setConfirmCancelId(null)}
+                                className="font-medium text-on-surface-variant hover:text-on-surface cursor-pointer"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setConfirmCancelId(res.id)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-error/40 text-error hover:bg-error-container/40 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Cancelar reserva</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ================================================================= */}
       {/* MODAL DE RESERVA (3 PASOS: RESULTADOS -> PAGO -> COMPROBANTE/MP)  */}
@@ -760,8 +1259,7 @@ function ReservaHabitacion() {
                   {modalState.step === 'results' && 'Opciones para su Estadía'}
                   {modalState.step === 'payment' &&
                     'Seleccione el Método de Pago'}
-                  {modalState.step === 'confirmed' &&
-                    'Comprobante de Reserva'}
+                  {modalState.step === 'confirmed' && 'Comprobante de Reserva'}
                   {modalState.step === 'mp-redirect' &&
                     'Redirigiendo a Mercado Pago'}
                 </h2>
@@ -769,7 +1267,7 @@ function ReservaHabitacion() {
 
               <button
                 type="button"
-                onClick={handleCloseModal}
+                onClick={() => handleCloseModal()}
                 disabled={processingBooking}
                 aria-label="Cerrar modal de reserva"
                 className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors cursor-pointer disabled:opacity-40 shrink-0"
@@ -779,7 +1277,7 @@ function ReservaHabitacion() {
             </div>
 
             <div className="p-6 space-y-6">
-              {/* Resumen compacto de parámetros en Paso 1 */}
+              {/* Paso 1: Resultados y Recomendaciones */}
               {modalState.step === 'results' && (
                 <>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 rounded-xl bg-surface-container-low/80 border border-brand-sand/50 text-xs text-on-surface-variant">
@@ -961,9 +1459,7 @@ function ReservaHabitacion() {
                 </>
               )}
 
-              {/* ========================================================= */}
-              {/* PASO 2: SELECCIÓN DE MÉTODO DE PAGO (EFECTIVO O MP)       */}
-              {/* ========================================================= */}
+              {/* Paso 2: Selección de Método de Pago */}
               {modalState.step === 'payment' && modalState.chosenOption && (
                 (() => {
                   const opt = modalState.chosenOption;
@@ -991,7 +1487,7 @@ function ReservaHabitacion() {
                         <span>Cambiar tipo de habitación</span>
                       </button>
 
-                      {/* Desglose de costos: (precio_noche + servicios) * noches */}
+                      {/* Desglose de costos */}
                       <div className="rounded-2xl bg-surface-container-low/75 border border-brand-sand/60 p-5 space-y-3 text-xs sm:text-sm">
                         <div className="flex items-start justify-between gap-3 pb-3 border-b border-brand-sand/50">
                           <div>
@@ -1052,7 +1548,7 @@ function ReservaHabitacion() {
                         </div>
                       </div>
 
-                      {/* Selector de método de pago */}
+                      {/* Selector Efectivo o Mercado Pago */}
                       <div className="space-y-3">
                         <p className="text-[11px] uppercase tracking-[0.16em] font-semibold text-on-surface-variant">
                           ¿Cómo desea abonar su reserva?
@@ -1119,8 +1615,9 @@ function ReservaHabitacion() {
                             </p>
                             <p className="text-xs text-on-surface-variant leading-relaxed">
                               Será redirigido al portal seguro de{' '}
-                              <strong>Mercado Pago (Checkout Pro)</strong> para
-                              completar el pago en ARS y confirmar su estadía.
+                              <strong>Mercado Pago (Checkout Pro)</strong>. Al
+                              finalizar, podrá regresar con el botón{' '}
+                              <em>&ldquo;Volver al sitio&rdquo;</em>.
                             </p>
                           </button>
                         </div>
@@ -1140,7 +1637,7 @@ function ReservaHabitacion() {
                         <button
                           type="button"
                           disabled={processingBooking}
-                          onClick={handleCloseModal}
+                          onClick={() => handleCloseModal()}
                           className="sm:w-1/3 py-3 px-5 rounded-full border border-brand-sand text-xs uppercase tracking-[0.14em] font-semibold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer disabled:opacity-50"
                         >
                           Cancelar
@@ -1177,16 +1674,15 @@ function ReservaHabitacion() {
                 })()
               )}
 
-              {/* ========================================================= */}
-              {/* PASO 3A: COMPROBANTE DE RESERVA PENDIENTE (EFECTIVO)      */}
-              {/* ========================================================= */}
+              {/* Paso 3A: Comprobante Efectivo */}
               {modalState.step === 'confirmed' &&
                 modalState.createdReservation && (
                   <div className="space-y-5">
                     <div className="rounded-2xl bg-brand-charcoal text-white p-5 border border-brand-gold/40 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] uppercase tracking-[0.2em] font-semibold text-brand-gold">
-                          Código de Reserva: {modalState.createdReservation.codigo}
+                          Código de Reserva:{' '}
+                          {modalState.createdReservation.codigo}
                         </span>
                         <span className="text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
                           Pendiente de pago
@@ -1294,19 +1790,28 @@ function ReservaHabitacion() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleCloseModal}
-                      className="w-full py-3 px-6 rounded-full bg-primary text-on-primary hover:bg-secondary text-xs uppercase tracking-[0.16em] font-semibold transition-colors cursor-pointer"
-                    >
-                      Finalizar
-                    </button>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleCloseModal()}
+                        className="flex-1 py-3 px-6 rounded-full border border-brand-sand text-xs uppercase tracking-[0.16em] font-semibold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                      >
+                        Finalizar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCloseModal({ goToMyReservations: true })
+                        }
+                        className="flex-1 py-3 px-6 rounded-full bg-primary text-on-primary hover:bg-secondary text-xs uppercase tracking-[0.16em] font-semibold transition-colors cursor-pointer"
+                      >
+                        Ver mis reservas
+                      </button>
+                    </div>
                   </div>
                 )}
 
-              {/* ========================================================= */}
-              {/* PASO 3B: AVISO DE REDIRECCIÓN A MERCADO PAGO              */}
-              {/* ========================================================= */}
+              {/* Paso 3B: Aviso de Redirección a Mercado Pago */}
               {modalState.step === 'mp-redirect' &&
                 modalState.createdReservation && (
                   <div className="py-6 text-center space-y-5">

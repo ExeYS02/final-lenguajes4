@@ -59,7 +59,7 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Etapa | Comando | Resultado |
 | --- | --- | --- |
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
-| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `2.37s` (`dist/assets/*.css` `90.66 kB`, `*.js` `1,001.44 kB`) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.19s` (`dist/assets/*.css` `92.51 kB`, `*.js` `1,028.67 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
 
 ---
@@ -167,3 +167,18 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 - **[`frontend/src/pages/usuario/TiposHabitacionesServicios.jsx`](../frontend/src/pages/usuario/TiposHabitacionesServicios.jsx)**: tarifas ARS en vivo desde BD, aviso destacado de **Wi-Fi y Aire Acondicionado** incluidos en todas las habitaciones y los 4 servicios oficiales con su tarifa diaria en ARS.
 - **[`frontend/src/pages/usuario/ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)**: calendarios `DatePickerInput`, campo *Cantidad de Personas* (1 habitación por reserva, eliminado el botón de agregar múltiples tipos), selector dinámico de los 4 servicios que oculta los ya agregados, modal de disponibilidad principal + recomendaciones alternativas, y flujo de pago en **Efectivo** (comprobante `HM-XXXX` en estado `pendiente` para cobro/liberación por el Operador) o **Mercado Pago Checkout Pro** (redirección y lectura de retorno `?mp_status=...`).
 - **[`frontend/src/pages/usuario/ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)**: campos **Nombre**, **Apellido** y **Correo Electrónico** precargados y bloqueados (`readOnly disabled`), selector opcional de reserva propia `HM-XXXX`, validaciones en español y registro real en `public.consultas`.
+
+---
+
+## 10. Mejoras de Seguimiento del Huésped, Retorno Mercado Pago y Correos
+
+### Edge Functions y Plantillas (`supabase/`)
+- **[`supabase/functions/mp-retorno/index.ts`](../supabase/functions/mp-retorno/index.ts)** y **[`supabase/functions/crear-preferencia-mp/index.ts`](../supabase/functions/crear-preferencia-mp/index.ts)**: puente HTTPS público para `back_urls` (sin `auto_return`) que habilita el botón **"Volver al sitio"** en Mercado Pago incluso cuando el frontend corre en `http://localhost:5173`, redirigiendo al usuario a `/usuario/reservar?tab=mis-reservas&mp_status=...&codigo=HM-XXXX`.
+- **[`supabase/functions/enviar-respuesta-mail/index.ts`](../supabase/functions/enviar-respuesta-mail/index.ts)**: Edge Function autenticada (staff) que envía al correo del huésped la respuesta del Operador usando **Gmail SMTP (`nodemailer`)** con diseño *Haute Hospitality* y actualiza `public.respuestas_consulta.enviado_por_correo = true`.
+- **[`supabase/templates/reset_password.html`](../supabase/templates/reset_password.html)**: plantilla HTML editorial *Haute Hospitality* (compatible con Gmail) lista para pegar en *Supabase Dashboard → Authentication → Email Templates → Reset Password* con el asunto `Código de verificación · Hotel Mortadela`.
+
+### Pantallas y Servicios (`frontend/src/`)
+- **[`frontend/src/services/usuarioService.js`](../frontend/src/services/usuarioService.js)**: agregadas `fetchMisReservasDetalladas`, `cancelarReservaPropia` y `fetchMisConsultas`.
+- **[`frontend/src/services/consultasService.js`](../frontend/src/services/consultasService.js)** y **[`frontend/src/pages/operador/ResponderMail.jsx`](../frontend/src/pages/operador/ResponderMail.jsx)**: `responderConsulta()` guarda en BD y además dispara `enviar-respuesta-mail`, mostrando confirmación e insignia `Enviada por correo` en cada respuesta.
+- **[`frontend/src/pages/usuario/ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)**: agregado switch **Nueva Reserva / Ver mis reservas** con código, estado, piso/habitación, desglose de servicios, saldo en ARS y acciones de **Pagar con Mercado Pago** o **Cancelar reserva** en reservas pendientes.
+- **[`frontend/src/pages/usuario/ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)**: agregado switch **Nueva Consulta / Ver mis consultas** para consultar el historial, el estado de cada consulta y las respuestas recibidas del hotel.

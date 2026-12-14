@@ -351,7 +351,7 @@ export async function iniciarPagoMercadoPago({ reservaId }) {
 }
 
 /**
- * Lista las reservas propias del usuario autenticado (para Consulta por email o seguimiento).
+ * Lista las reservas propias del usuario autenticado (resumen ligero para selectores).
  */
 export async function fetchMisReservasResumen(userId) {
   if (!userId) return [];
@@ -385,6 +385,154 @@ export async function fetchMisReservasResumen(userId) {
       habitacionNumero: hab?.numero || '—',
       habitacionPiso: Number(hab?.piso ?? 1),
       habitacionTipo: hab?.tipo || 'Habitación',
+    };
+  });
+}
+
+/**
+ * Lista las reservas propias del huésped con desglose completo de habitación,
+ * servicios contratados (reserva_servicios) y pagos registrados (pagos).
+ */
+export async function fetchMisReservasDetalladas(userId) {
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('reservas')
+    .select(
+      'id, codigo, fecha_ingreso, fecha_egreso, cant_huespedes, total_habitacion, total, estado, created_at, habitaciones(numero, piso, tipo, nombre), reserva_servicios(cantidad, precio_unitario, servicios(id, nombre)), pagos(id, monto, metodo, estado, fecha_pago)'
+    )
+    .eq('usuario_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(
+      error.message || 'No pudimos cargar el historial de sus reservas.'
+    );
+  }
+
+  return (data ?? []).map((row) => {
+    const hab = Array.isArray(row.habitaciones)
+      ? row.habitaciones[0]
+      : row.habitaciones;
+    const noches = calculateNights(row.fecha_ingreso, row.fecha_egreso);
+    const total = Number(row.total ?? 0);
+    const totalHabitacion = Number(row.total_habitacion ?? total);
+
+    const servicios = (row.reserva_servicios ?? []).map((rs) => {
+      const srv = Array.isArray(rs.servicios) ? rs.servicios[0] : rs.servicios;
+      const cantidad = Number(rs.cantidad ?? noches);
+      const precioUnitario = Number(rs.precio_unitario ?? 0);
+      return {
+        id: srv?.id || `${row.id}-${srv?.nombre || 'srv'}`,
+        nombre: srv?.nombre || 'Servicio adicional',
+        cantidad,
+        precioUnitario,
+        subtotal: cantidad * precioUnitario,
+      };
+    });
+
+    const pagos = [...(row.pagos ?? [])].sort(
+      (a, b) => new Date(b.fecha_pago) - new Date(a.fecha_pago)
+    );
+    const totalAbonado = pagos
+      .filter((p) => p.estado === 'aprobado')
+      .reduce((acc, p) => acc + Number(p.monto || 0), 0);
+
+    return {
+      id: row.id,
+      codigo: row.codigo,
+      estado: row.estado,
+      fechaIngreso: row.fecha_ingreso,
+      fechaEgreso: row.fecha_egreso,
+      noches,
+      cantHuespedes: Number(row.cant_huespedes ?? 1),
+      totalHabitacion,
+      total,
+      totalAbonado,
+      saldoPendiente: Math.max(0, total - totalAbonado),
+      createdAt: row.created_at,
+      habitacionNumero: hab?.numero || '—',
+      habitacionPiso: Number(hab?.piso ?? 1),
+      habitacionTipo: hab?.tipo || 'Habitación',
+      habitacionNombre: hab?.nombre || '',
+      servicios,
+      pagos,
+    };
+  });
+}
+
+/**
+ * Cancela una reserva propia en estado 'pendiente' (habilitado por RLS res_cancelar_propia).
+ */
+export async function cancelarReservaPropia({ reservaId, userId }) {
+  if (!reservaId || !userId) {
+    throw new Error('Faltan datos para cancelar la reserva.');
+  }
+
+  const { data, error } = await supabase
+    .from('reservas')
+    .update({ estado: 'cancelada' })
+    .eq('id', reservaId)
+    .eq('usuario_id', userId)
+    .eq('estado', 'pendiente')
+    .select('id, estado')
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      error.message || 'No pudimos cancelar la reserva en este momento.'
+    );
+  }
+
+  if (!data) {
+    throw new Error(
+      'Solo es posible cancelar reservas propias que aún se encuentren pendientes.'
+    );
+  }
+
+  return data;
+}
+
+/**
+ * Lista todas las consultas realizadas por el usuario autenticado junto con su
+ * estado y las respuestas registradas por el equipo del hotel.
+ */
+export async function fetchMisConsultas(userId) {
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('consultas')
+    .select(
+      'id, reserva_id, asunto, mensaje, estado, created_at, reservas(codigo), respuestas_consulta(id, mensaje, fecha_envio, enviado_por_correo)'
+    )
+    .eq('usuario_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(
+      error.message || 'No pudimos cargar el historial de sus consultas.'
+    );
+  }
+
+  return (data ?? []).map((row) => {
+    const resRel = Array.isArray(row.reservas) ? row.reservas[0] : row.reservas;
+    const respuestas = [...(row.respuestas_consulta ?? [])]
+      .sort((a, b) => new Date(a.fecha_envio) - new Date(b.fecha_envio))
+      .map((resp) => ({
+        id: resp.id,
+        mensaje: resp.mensaje,
+        fechaEnvio: resp.fecha_envio,
+        enviadoPorCorreo: Boolean(resp.enviado_por_correo),
+      }));
+
+    return {
+      id: row.id,
+      reservaCodigo: resRel?.codigo || null,
+      asunto: row.asunto,
+      mensaje: row.mensaje,
+      estado: row.estado,
+      createdAt: row.created_at,
+      respuestas,
     };
   });
 }

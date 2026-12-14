@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  MailCheck,
   RefreshCw,
   RotateCcw,
   Search,
@@ -77,7 +78,7 @@ function ResponderMail() {
   const [error, setError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [sentToast, setSentToast] = useState(false);
+  const [sentToast, setSentToast] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const requestIdRef = useRef(0);
@@ -139,7 +140,7 @@ function ResponderMail() {
 
   const handleSelectEmail = (id) => {
     setSelectedId(id);
-    setSentToast(false);
+    setSentToast(null);
     setSubmitError('');
   };
 
@@ -157,14 +158,19 @@ function ResponderMail() {
 
     setSubmitting(true);
     setSubmitError('');
-    setSentToast(false);
+    setSentToast(null);
 
     try {
-      await responderConsulta({
+      const result = await responderConsulta({
         consultaId: selectedEmail.id,
         mensaje: replyText,
       });
-      setSentToast(true);
+      setSentToast({
+        emailEnviado: Boolean(result?.emailEnviado),
+        message: result?.emailEnviado
+          ? `Respuesta guardada en la base de datos y enviada al correo ${selectedEmail.email}.`
+          : `Respuesta guardada en la base de datos.${result?.emailAviso ? ` (${result.emailAviso})` : ''}`,
+      });
       setReplyText('');
       setTemplateKey('');
       setRefreshTick((prev) => prev + 1);
@@ -416,7 +422,15 @@ function ResponderMail() {
                       <span className="font-semibold text-primary">
                         {formatOperatorName(resp.perfiles)}
                       </span>
-                      <span>{formatFullDateTime(resp.fecha_envio)}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {resp.enviado_por_correo && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed text-[10px] uppercase tracking-wider font-semibold">
+                            <MailCheck className="w-3 h-3" aria-hidden="true" />
+                            Enviada por correo
+                          </span>
+                        )}
+                        <span>{formatFullDateTime(resp.fecha_envio)}</span>
+                      </div>
                     </div>
                     <p className="text-sm text-on-surface whitespace-pre-line leading-relaxed">
                       {resp.mensaje}
@@ -482,10 +496,12 @@ function ResponderMail() {
 
             {sentToast && (
               <div className="mt-5 p-3.5 rounded-xl bg-secondary-fixed text-on-secondary-fixed text-xs font-medium flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
-                <span>
-                  Respuesta oficial guardada en la base de datos correctamente.
-                </span>
+                {sentToast.emailEnviado ? (
+                  <MailCheck className="w-4 h-4 text-secondary shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" />
+                )}
+                <span>{sentToast.message}</span>
               </div>
             )}
           </div>
