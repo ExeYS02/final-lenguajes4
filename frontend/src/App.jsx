@@ -62,6 +62,30 @@ function App() {
           <Route path="dashboard" element={<DashboardAdmin />} />
           <Route path="habitaciones" element={<GestionHabitacionesAdmin />} />
           <Route path="operadores" element={<GestionOperadoresAdmin />} />
+
+          {/* Pantallas de Usuario dentro del Portal de Administrador */}
+          <Route path="usuario">
+            <Route index element={<Navigate to="informacion" replace />} />
+            <Route path="informacion" element={<InformacionUsuario />} />
+            <Route
+              path="habitaciones"
+              element={<TiposHabitacionesServicios />}
+            />
+            <Route path="reservar" element={<ReservaHabitacion />} />
+            <Route path="consulta" element={<ConsultaEmail />} />
+          </Route>
+
+          {/* Pantallas de Operador dentro del Portal de Administrador */}
+          <Route path="operador">
+            <Route index element={<Navigate to="habitaciones" replace />} />
+            <Route path="habitaciones" element={<MapaHabitaciones />} />
+            <Route path="reservas" element={<GestionReservas />} />
+            <Route
+              path="control-habitaciones"
+              element={<ControlHabitaciones />}
+            />
+            <Route path="consultas" element={<ResponderMail />} />
+          </Route>
         </Route>
       </Route>
 

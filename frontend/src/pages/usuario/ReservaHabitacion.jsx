@@ -117,6 +117,10 @@ function ReservaHabitacion() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
 
+  const mpReturnPath = location.pathname.startsWith('/admin/')
+    ? '/admin/usuario/reservar'
+    : '/usuario/reservar';
+
   // Retorno desde Mercado Pago (?mp_status=approved|pending|failure&codigo=HM-XXXX&tab=mis-reservas)
   const mpReturnStatus = searchParams.get('mp_status');
   const mpReturnCodigo = searchParams.get('codigo');
@@ -431,6 +435,7 @@ function ReservaHabitacion() {
       try {
         const mpResult = await iniciarPagoMercadoPago({
           reservaId: created.id,
+          returnPath: mpReturnPath,
         });
 
         setModalState((prev) =>
@@ -518,7 +523,10 @@ function ReservaHabitacion() {
     setActionFeedback(null);
 
     try {
-      const mpResult = await iniciarPagoMercadoPago({ reservaId: reserva.id });
+      const mpResult = await iniciarPagoMercadoPago({
+        reservaId: reserva.id,
+        returnPath: mpReturnPath,
+      });
       window.location.assign(mpResult.checkoutUrl);
     } catch (err) {
       setActionFeedback({

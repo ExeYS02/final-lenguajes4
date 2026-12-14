@@ -59,7 +59,7 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 | Etapa | Comando | Resultado |
 | --- | --- | --- |
 | Linter (`frontend`) | `npm --prefix frontend run lint` | Exitoso (0 errores, 0 warnings) |
-| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.19s` (`dist/assets/*.css` `92.51 kB`, `*.js` `1,028.67 kB`) |
+| Build de producción (`frontend`) | `npm --prefix frontend run build` | Exitoso en `1.89s` (`dist/assets/*.css` `92.57 kB`, `*.js` `1,030.68 kB`) |
 | Protección de secretos | `git check-ignore -v frontend/.env` | Confirmado (`frontend/.gitignore:15:.env`) |
 
 ---
@@ -182,3 +182,12 @@ Tras integrar la carpeta [`supabase/`](../supabase/) con la Edge Function [`gest
 - **[`frontend/src/services/consultasService.js`](../frontend/src/services/consultasService.js)** y **[`frontend/src/pages/operador/ResponderMail.jsx`](../frontend/src/pages/operador/ResponderMail.jsx)**: `responderConsulta()` guarda en BD y además dispara `enviar-respuesta-mail`, mostrando confirmación e insignia `Enviada por correo` en cada respuesta.
 - **[`frontend/src/pages/usuario/ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)**: agregado switch **Nueva Reserva / Ver mis reservas** con código, estado, piso/habitación, desglose de servicios, saldo en ARS y acciones de **Pagar con Mercado Pago** o **Cancelar reserva** en reservas pendientes.
 - **[`frontend/src/pages/usuario/ConsultaEmail.jsx`](../frontend/src/pages/usuario/ConsultaEmail.jsx)**: agregado switch **Nueva Consulta / Ver mis consultas** para consultar el historial, el estado de cada consulta y las respuestas recibidas del hotel.
+
+---
+
+## 11. Menú Unificado del Portal de Administrador (Admin + Usuario + Operador)
+
+- **[`frontend/src/App.jsx`](../frontend/src/App.jsx)**: anidadas las 4 pantallas de Usuario bajo `/admin/usuario/*` y las 4 pantallas de Operador bajo `/admin/operador/*` dentro de `AdminLayout` (protegidas por `ProtectedRoute allowedRoles={['administrador']}`), manteniendo `/usuario/*` y `/operador/*` aislados para sus roles respectivos.
+- **[`frontend/src/layouts/AdminLayout.jsx`](../frontend/src/layouts/AdminLayout.jsx)**: menú lateral organizado en 3 secciones con separadores titulados (**Menú de Administrador**, **Menú Usuario** y **Menú Operador**), scroll interno independiente y soporte en modo colapsado y móvil.
+- **[`frontend/src/pages/usuario/TiposHabitacionesServicios.jsx`](../frontend/src/pages/usuario/TiposHabitacionesServicios.jsx)** y **[`frontend/src/pages/operador/MapaHabitaciones.jsx`](../frontend/src/pages/operador/MapaHabitaciones.jsx)**: actualizadas las navegaciones internas a rutas relativas (`relative="path"`) para permanecer dentro de `AdminLayout` cuando navega un administrador.
+- **[`frontend/src/pages/usuario/ReservaHabitacion.jsx`](../frontend/src/pages/usuario/ReservaHabitacion.jsx)**, **[`frontend/src/services/usuarioService.js`](../frontend/src/services/usuarioService.js)**, **[`supabase/functions/crear-preferencia-mp/index.ts`](../supabase/functions/crear-preferencia-mp/index.ts)** y **[`supabase/functions/mp-retorno/index.ts`](../supabase/functions/mp-retorno/index.ts)**: propagación segura de `returnPath` en lista blanca (`/usuario/reservar` o `/admin/usuario/reservar`) para el retorno desde Mercado Pago.

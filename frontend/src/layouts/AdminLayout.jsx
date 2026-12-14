@@ -2,9 +2,14 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BedDouble,
+  CalendarCheck,
+  CalendarDays,
+  DoorOpen,
   IdCard,
   LayoutDashboard,
   LogOut,
+  Mail,
+  Map,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -14,21 +19,82 @@ import {
 import { useAuth } from '../context/useAuth';
 import { getRoleLabel } from '../services/authService';
 
-const ADMIN_NAV_ITEMS = [
+const ADMIN_NAV_SECTIONS = [
   {
-    to: '/admin/dashboard',
-    label: 'Dashboard',
-    Icon: LayoutDashboard,
+    id: 'admin',
+    title: null,
+    ariaLabel: 'Menú de administrador',
+    items: [
+      {
+        to: '/admin/dashboard',
+        label: 'Dashboard',
+        Icon: LayoutDashboard,
+      },
+      {
+        to: '/admin/habitaciones',
+        label: 'Gestión de Habitaciones',
+        Icon: BedDouble,
+      },
+      {
+        to: '/admin/operadores',
+        label: 'Gestión de Operadores',
+        Icon: IdCard,
+      },
+    ],
   },
   {
-    to: '/admin/habitaciones',
-    label: 'Gestión de Habitaciones',
-    Icon: BedDouble,
+    id: 'usuario',
+    title: 'Menú Usuario',
+    ariaLabel: 'Menú Usuario',
+    items: [
+      {
+        to: '/admin/usuario/informacion',
+        label: 'Información',
+        Icon: IdCard,
+      },
+      {
+        to: '/admin/usuario/habitaciones',
+        label: 'Tipos de Habitaciones y servicios',
+        Icon: BedDouble,
+      },
+      {
+        to: '/admin/usuario/reservar',
+        label: 'Reserva de Habitación',
+        Icon: CalendarDays,
+      },
+      {
+        to: '/admin/usuario/consulta',
+        label: 'Consulta por email',
+        Icon: Mail,
+      },
+    ],
   },
   {
-    to: '/admin/operadores',
-    label: 'Gestión de Operadores',
-    Icon: IdCard,
+    id: 'operador',
+    title: 'Menú Operador',
+    ariaLabel: 'Menú Operador',
+    items: [
+      {
+        to: '/admin/operador/habitaciones',
+        label: 'Consultar habitaciones (Mapa)',
+        Icon: Map,
+      },
+      {
+        to: '/admin/operador/reservas',
+        label: 'Consultar y liberar reservas',
+        Icon: CalendarCheck,
+      },
+      {
+        to: '/admin/operador/control-habitaciones',
+        label: 'Abrir / cerrar habitación',
+        Icon: DoorOpen,
+      },
+      {
+        to: '/admin/operador/consultas',
+        label: 'Responder mail',
+        Icon: Mail,
+      },
+    ],
   },
 ];
 
@@ -43,12 +109,13 @@ function AdminLayout() {
     perfil?.email ||
     'Administrador';
   const roleLabel = getRoleLabel(perfil?.rol);
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('') || 'AD';
+  const initials =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || 'AD';
 
   const handleLogout = async () => {
     setMobileMenuOpen(false);
@@ -139,90 +206,113 @@ function AdminLayout() {
           />
         )}
 
-        {/* SideNavBar colapsable con los 3 ítems completos */}
+        {/* SideNavBar colapsable con 3 secciones: Admin, Usuario y Operador */}
         <aside
-          className={`fixed lg:sticky top-[72px] left-0 z-40 h-[calc(100vh-72px)] bg-surface-container-low border-r border-outline-variant/40 flex flex-col justify-between py-6 px-3.5 transition-all duration-300 shrink-0 ${
+          className={`fixed lg:sticky top-[72px] left-0 z-40 h-[calc(100vh-72px)] bg-surface-container-low border-r border-outline-variant/40 flex flex-col py-6 px-3.5 transition-all duration-300 shrink-0 ${
             mobileMenuOpen
               ? 'translate-x-0 w-72'
               : '-translate-x-full lg:translate-x-0'
           } ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'}`}
         >
-          <div className="flex flex-col gap-6">
-            <div
-              className={`flex items-center px-2 ${
-                sidebarCollapsed ? 'lg:justify-center' : 'justify-between'
+          {/* Cabecera fija del Sidebar */}
+          <div
+            className={`flex items-center px-2 mb-4 shrink-0 ${
+              sidebarCollapsed ? 'lg:justify-center' : 'justify-between'
+            }`}
+          >
+            <span
+              className={`text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant ${
+                sidebarCollapsed ? 'lg:hidden' : ''
               }`}
             >
-              <span
-                className={`text-[11px] uppercase tracking-[0.14em] font-semibold text-on-surface-variant ${
-                  sidebarCollapsed ? 'lg:hidden' : ''
-                }`}
-              >
-                Menú de Administrador
-              </span>
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed((prev) => !prev)}
-                aria-label={
-                  sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'
-                }
-                title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
-                className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-surface-container-high text-on-surface-variant hover:text-secondary transition-colors cursor-pointer"
-              >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
-                ) : (
-                  <PanelLeftClose className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            <nav
-              aria-label="Menú de administrador"
-              className="flex flex-col gap-1.5"
+              Menú de Administrador
+            </span>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-label={
+                sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'
+              }
+              title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-surface-container-high text-on-surface-variant hover:text-secondary transition-colors cursor-pointer"
             >
-              {ADMIN_NAV_ITEMS.map(({ to, label, Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  title={sidebarCollapsed ? label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 py-2.5 rounded-r-xl transition-all duration-200 text-[13px] ${
-                      sidebarCollapsed
-                        ? 'lg:justify-center lg:px-0 px-3'
-                        : 'px-3'
-                    } ${
-                      isActive
-                        ? 'text-primary font-semibold border-l-2 border-secondary bg-surface-container-lowest/80 shadow-xs'
-                        : 'text-on-surface-variant border-l-2 border-transparent hover:text-secondary hover:bg-surface-container/60'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={`w-[18px] h-[18px] shrink-0 ${
-                          isActive ? 'text-secondary' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={`leading-snug ${
-                          sidebarCollapsed ? 'lg:hidden' : ''
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </nav>
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
-          {/* Pie del Sidebar */}
-          <div className="pt-4 border-t border-outline-variant/40 space-y-3">
+          {/* Lista de secciones con scroll interno independiente */}
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+            {ADMIN_NAV_SECTIONS.map((section) => (
+              <div
+                key={section.id}
+                className={
+                  section.title
+                    ? 'pt-4 border-t border-outline-variant/40 space-y-2'
+                    : 'space-y-1.5'
+                }
+              >
+                {section.title && (
+                  <p
+                    className={`px-2 text-[11px] uppercase tracking-[0.14em] font-semibold text-secondary ${
+                      sidebarCollapsed ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    {section.title}
+                  </p>
+                )}
+
+                <nav
+                  aria-label={section.ariaLabel}
+                  className="flex flex-col gap-1"
+                >
+                  {section.items.map(({ to, label, Icon }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      onClick={() => setMobileMenuOpen(false)}
+                      title={sidebarCollapsed ? label : undefined}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 py-2.5 rounded-r-xl transition-all duration-200 text-[13px] ${
+                          sidebarCollapsed
+                            ? 'lg:justify-center lg:px-0 px-3'
+                            : 'px-3'
+                        } ${
+                          isActive
+                            ? 'text-primary font-semibold border-l-2 border-secondary bg-surface-container-lowest/80 shadow-xs'
+                            : 'text-on-surface-variant border-l-2 border-transparent hover:text-secondary hover:bg-surface-container/60'
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            className={`w-[18px] h-[18px] shrink-0 ${
+                              isActive ? 'text-secondary' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={`leading-snug ${
+                              sidebarCollapsed ? 'lg:hidden' : ''
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        </>
+                      )}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+            ))}
+          </div>
+
+          {/* Pie fijo del Sidebar */}
+          <div className="pt-4 mt-4 border-t border-outline-variant/40 space-y-3 shrink-0">
             <div
               className={`flex items-center gap-3 px-2 ${
                 sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
@@ -253,7 +343,10 @@ function AdminLayout() {
                 sidebarCollapsed ? 'lg:justify-center lg:px-0 px-3' : 'px-3'
               }`}
             >
-              <LogOut className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              <LogOut
+                className="w-[18px] h-[18px] shrink-0"
+                aria-hidden="true"
+              />
               <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
                 Cerrar Sesión
               </span>

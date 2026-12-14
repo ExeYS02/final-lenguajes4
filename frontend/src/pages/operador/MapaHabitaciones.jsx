@@ -413,13 +413,15 @@ function MapaHabitaciones() {
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
-              to="/operador/control-habitaciones"
+              to="../control-habitaciones"
+              relative="path"
               className="px-4 py-2 rounded-full border border-secondary text-xs font-medium text-primary hover:bg-surface-container-low transition-colors"
             >
               Abrir / Cerrar
             </Link>
             <Link
-              to="/operador/reservas"
+              to="../reservas"
+              relative="path"
               className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-medium hover:bg-secondary transition-colors"
             >
               Ver reservas

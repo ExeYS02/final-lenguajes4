@@ -305,11 +305,14 @@ export async function crearReservaConServicios({
  * Invoca la Edge Function crear-preferencia-mp para obtener la URL oficial
  * de Checkout Pro de Mercado Pago.
  */
-export async function iniciarPagoMercadoPago({ reservaId }) {
+export async function iniciarPagoMercadoPago({
+  reservaId,
+  returnPath = '/usuario/reservar',
+}) {
   const { data, error } = await supabase.functions.invoke(
     'crear-preferencia-mp',
     {
-      body: { reservaId },
+      body: { reservaId, returnPath },
     }
   );
 

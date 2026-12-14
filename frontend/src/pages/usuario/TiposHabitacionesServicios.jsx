@@ -85,7 +85,8 @@ function TiposHabitacionesServicios() {
 
   const handleGoToReserve = (room) => {
     setSelectedRoom(null);
-    navigate('/usuario/reservar', {
+    navigate('../reservar', {
+      relative: 'path',
       state: { selectedRoomDbTipo: room.dbTipo },
     });
   };

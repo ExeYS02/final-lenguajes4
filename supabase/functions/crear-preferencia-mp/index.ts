@@ -19,7 +19,13 @@ const jsonResponse = (body: unknown, status = 200): Response =>
 
 interface CrearPreferenciaPayload {
   reservaId?: string;
+  returnPath?: string;
 }
+
+const ALLOWED_RETURN_PATHS = new Set([
+  "/usuario/reservar",
+  "/admin/usuario/reservar",
+]);
 
 interface ReservaServicioRow {
   cantidad: number;
@@ -79,6 +85,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const reservaId = String(payload?.reservaId || "").trim();
+    const rawReturnPath = String(payload?.returnPath || "").trim();
+    const safeReturnPath = ALLOWED_RETURN_PATHS.has(rawReturnPath)
+      ? rawReturnPath
+      : "/usuario/reservar";
     if (!reservaId) {
       return jsonResponse({ error: "Falta el identificador de la reserva." }, 400);
     }
@@ -156,11 +166,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // Usamos el puente HTTPS mp-retorno para que Mercado Pago muestre el botón
     // "Volver al sitio" (sin auto_return) incluso cuando FRONTEND_URL es localhost.
     const codigoParam = encodeURIComponent(reserva.codigo);
+    const returnPathParam = encodeURIComponent(safeReturnPath);
     const retornoBase = `${supabaseUrl}/functions/v1/mp-retorno`;
     const backUrls = {
-      success: `${retornoBase}?mp_status=approved&codigo=${codigoParam}`,
-      pending: `${retornoBase}?mp_status=pending&codigo=${codigoParam}`,
-      failure: `${retornoBase}?mp_status=failure&codigo=${codigoParam}`,
+      success: `${retornoBase}?mp_status=approved&codigo=${codigoParam}&return_path=${returnPathParam}`,
+      pending: `${retornoBase}?mp_status=pending&codigo=${codigoParam}&return_path=${returnPathParam}`,
+      failure: `${retornoBase}?mp_status=failure&codigo=${codigoParam}&return_path=${returnPathParam}`,
     };
 
     const mpBody: Record<string, unknown> = {

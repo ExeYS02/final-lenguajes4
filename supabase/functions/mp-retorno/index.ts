@@ -9,6 +9,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const ALLOWED_RETURN_PATHS = new Set([
+  "/usuario/reservar",
+  "/admin/usuario/reservar",
+]);
+
 function normalizeStatus(rawStatus: string): string {
   const lower = String(rawStatus || "").trim().toLowerCase();
   if (lower === "approved" || lower === "success") return "approved";
@@ -35,9 +40,13 @@ Deno.serve((req: Request): Response => {
     incomingUrl.searchParams.get("status") ||
     "";
   const codigo = (incomingUrl.searchParams.get("codigo") || "").trim();
+  const rawReturnPath = (incomingUrl.searchParams.get("return_path") || "").trim();
+  const safeReturnPath = ALLOWED_RETURN_PATHS.has(rawReturnPath)
+    ? rawReturnPath
+    : "/usuario/reservar";
 
   const normalizedStatus = normalizeStatus(rawStatus);
-  const destination = new URL(`${frontendUrl}/usuario/reservar`);
+  const destination = new URL(`${frontendUrl}${safeReturnPath}`);
   destination.searchParams.set("tab", "mis-reservas");
 
   if (normalizedStatus) {
